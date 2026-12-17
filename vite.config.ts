@@ -9,13 +9,13 @@ function siteUrl(): Plugin {
   return {
     name: 'jf-site-url',
     transformIndexHtml(html) {
-      return html.replaceAll('__SITE_URL__', SITE_URL);
+      return html.replaceAll('__SITE_URL__', SITE_URL).replaceAll('__BUILD_ID__', process.env.BUILD_ID || 'dev');
     },
   };
 }
 
-export default defineConfig(({ command }) => ({
-  base: command === 'build' ? '/jetpack-forever/' : '/',
+export default defineConfig(({ command, isPreview }) => ({
+  base: command === 'build' || isPreview ? '/jetpack-forever/' : '/',
   plugins: [siteUrl()],
   build: {
     target: 'es2020',

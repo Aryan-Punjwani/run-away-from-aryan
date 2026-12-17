@@ -6,9 +6,11 @@
   "description": "Jetpack Forever - an endless jetpack runner. The jetpack never runs out. Can you escape Aryan?",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/make-og.mjs",
     "preview": "vite preview",
     "test:fair": "tsx tests/fairness.ts",
+    "test:play": "node tests/play.mjs",
+    "icons": "node scripts/make-icons.mjs",
     "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
