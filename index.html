@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Jetpack Forever</title>
+    <meta name="description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <meta name="theme-color" content="#241646" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Jetpack Forever" />
+    <meta name="format-detection" content="telephone=no" />
+
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Jetpack Forever" />
+    <meta property="og:title" content="Jetpack Forever" />
+    <meta property="og:description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <meta property="og:url" content="__SITE_URL__" />
+    <meta property="og:image" content="__SITE_URL__og-image.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Jetpack Forever: a jetpack pilot flying through a sunset skyline with Aryan chasing close behind" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Jetpack Forever" />
+    <meta name="twitter:description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <meta name="twitter:image" content="__SITE_URL__og-image.jpg" />
+
+    <style>
+      /* critical: paint the loading screen before any script arrives */
+      html, body { margin: 0; height: 100%; background: #241646; overflow: hidden; }
+      #loading {
+        position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        background: linear-gradient(180deg, #241646 0%, #5a2a78 45%, #e8667a 78%, #ffb169 100%);
+        color: #fff; font: 900 16px/1.2 ui-rounded, "SF Pro Rounded", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        transition: opacity 0.35s ease;
+      }
+      #loading.gone { opacity: 0; pointer-events: none; }
+      #loading b { font-size: min(13vw, 68px); letter-spacing: 0.02em; font-style: italic; text-shadow: 0 4px 0 #1b1530; }
+      #loading i { font-style: italic; font-size: min(13vw, 68px); color: #ffd23f; text-shadow: 0 4px 0 #1b1530; margin-top: -0.08em; }
+      #loading span { margin-top: 28px; opacity: 0.85; letter-spacing: 0.18em; font-size: 13px; }
+      #loading u { display: block; width: 150px; height: 8px; margin-top: 12px; border-radius: 8px; background: rgba(27, 21, 48, 0.55); overflow: hidden; text-decoration: none; }
+      #loading u::after { content: ""; display: block; height: 100%; width: 40%; border-radius: 8px; background: #ffd23f; animation: ld 0.9s ease-in-out infinite alternate; }
+      @keyframes ld { from { transform: translateX(-20%); } to { transform: translateX(170%); } }
+    </style>
+  </head>
+  <body>
+    <div id="loading" role="status" aria-live="polite">
+      <b>JETPACK</b><i>FOREVER</i>
+      <span id="loading-text">FUELLING UP</span>
+      <u></u>
+    </div>
+
+    <canvas id="game" aria-label="Jetpack Forever game"></canvas>
+
+    <div id="ui">
+      <!-- screen effects -->
+      <div id="vignette"></div>
+      <div id="flash"></div>
+
+      <!-- HUD -->
+      <div id="hud" class="hidden">
+        <button id="btn-pause" class="icon-btn" aria-label="Pause">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1.5" /><rect x="14" y="4" width="5" height="16" rx="1.5" /></svg>
+        </button>
+        <div id="hud-center">
+          <div id="score">0</div>
+          <div id="hud-row">
+            <div id="mult" class="pill">×1</div>
+            <div id="coins" class="pill"><span class="coin"></span><span id="coin-count">0</span></div>
+          </div>
+          <div id="target"></div>
+        </div>
+        <div id="meter" aria-label="How close Aryan is">
+          <div id="meter-track"><div id="meter-fill"></div></div>
+          <div id="meter-face"><img alt="" draggable="false" /></div>
+          <div id="meter-you"></div>
+          <div id="meter-label">ARYAN</div>
+        </div>
+        <div id="powers">
+          <div id="pw-boost" class="power hidden"><span class="pw-ico">⚡</span><span class="pw-name">BOOST</span><span class="pw-bar"><i id="pw-boost-bar"></i></span></div>
+          <div id="pw-shield" class="power hidden"><span class="pw-ico">🛡️</span><span class="pw-name">SHIELD</span></div>
+        </div>
+        <div id="hint" class="hidden">
+          <div class="hint-arrows"><span>↑</span><div><span>←</span><span>→</span></div><span>↓</span></div>
+          <div id="hint-text">SWIPE TO FLY</div>
+        </div>
+      </div>
+
+      <div id="pops"></div>
+      <div id="banner"></div>
+
+      <!-- start screen -->
+      <div id="menu" class="hidden">
+        <button id="btn-mute" class="icon-btn" aria-label="Mute sound">
+          <svg class="snd-on" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" /></svg>
+          <svg class="snd-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path class="wave" d="M16.5 9.5l5 5M21.5 9.5l-5 5" /></svg>
+        </button>
+        <div id="title">
+          <div class="t1">JETPACK</div>
+          <div class="t2">FOREVER</div>
+          <div class="tag">The jetpack never runs out.<br />Can you escape Aryan?</div>
+        </div>
+        <div id="menu-bottom">
+          <div id="bests">
+            <div class="best aryan"><img id="best-face" alt="" draggable="false" /><div><small>ARYAN'S BEST</small><b id="aryan-best">0</b></div></div>
+            <div class="best you"><div><small id="your-best-label">YOUR BEST</small><b id="your-best">0</b></div></div>
+          </div>
+          <div id="modes" role="group" aria-label="Game mode">
+            <button id="mode-daily" class="mode"><b>DAILY COURSE</b><small id="daily-date">Today</small></button>
+            <button id="mode-endless" class="mode"><b>ENDLESS</b><small>New sky every run</small></button>
+          </div>
+          <button id="btn-start" class="start"><span id="start-text">SWIPE TO START</span></button>
+          <a id="credit-menu" class="credit" href="https://instagram.com/thearyanpunj" target="_blank" rel="noopener">Made by <b>@thearyanpunj</b> with AI — follow for the next game</a>
+        </div>
+      </div>
+
+      <!-- pause -->
+      <div id="pause" class="overlay hidden">
+        <div class="card">
+          <h2>PAUSED</h2>
+          <button id="btn-resume" class="btn primary">RESUME</button>
+          <div class="row">
+            <button id="btn-restart" class="btn">RESTART</button>
+            <button id="btn-home" class="btn">HOME</button>
+          </div>
+          <button id="btn-mute2" class="btn ghost">SOUND: ON</button>
+        </div>
+      </div>
+      <div id="countdown" class="hidden"></div>
+
+      <!-- caught: face zoom -->
+      <div id="facezoom" class="hidden"><img alt="" draggable="false" /></div>
+
+      <!-- game over -->
+      <div id="over" class="overlay hidden">
+        <div class="card over-card">
+          <img id="over-face" alt="Aryan" draggable="false" />
+          <h2 id="over-title">ARYAN CAUGHT YOU 😤</h2>
+          <p id="over-cause"></p>
+          <div id="over-badges"></div>
+          <div id="over-score">0</div>
+          <div id="over-mode"></div>
+          <div id="over-stats">
+            <div><b id="st-coins">0</b><small>COINS</small></div>
+            <div><b id="st-near">0</b><small>CLOSE CALLS</small></div>
+            <div><b id="st-dist">0</b><small>METRES</small></div>
+            <div><b id="st-best">0</b><small>BEST</small></div>
+          </div>
+          <button id="btn-again" class="btn primary big">PLAY AGAIN</button>
+          <div class="row">
+            <button id="btn-share" class="btn">SHARE YOUR SCORE</button>
+            <button id="btn-home2" class="btn small" aria-label="Home">HOME</button>
+          </div>
+          <a id="credit-over" class="credit" href="https://instagram.com/thearyanpunj" target="_blank" rel="noopener">Made by <b>@thearyanpunj</b> with AI — follow for the next game</a>
+        </div>
+      </div>
+
+      <!-- share fallback -->
+      <div id="share" class="overlay hidden">
+        <div class="card share-card">
+          <h2>SHARE YOUR SCORE</h2>
+          <img id="share-img" alt="Your score card" />
+          <p id="share-text"></p>
+          <div class="row">
+            <a id="btn-download" class="btn primary" download="jetpack-forever-score.png">SAVE IMAGE</a>
+            <button id="btn-copy" class="btn">COPY TEXT</button>
+          </div>
+          <button id="btn-share-close" class="btn ghost">CLOSE</button>
+        </div>
+      </div>
+
+      <div id="toast" class="hidden"></div>
+
+      <div id="rotate" class="hidden">
+        <div class="phone"></div>
+        <b>ROTATE YOUR PHONE</b>
+        <small>Jetpack Forever plays best upright</small>
+      </div>
+    </div>
+
+    <noscript><p style="color:#fff;font:16px system-ui;padding:24px">Jetpack Forever needs JavaScript to run.</p></noscript>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "jetpack-forever",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Jetpack Forever - an endless jetpack runner. The jetpack never runs out. Can you escape Aryan?",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test:fair": "tsx tests/fairness.ts",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.187.0",
+    "playwright": "^1.66.0",
+    "sharp": "^0.35.6",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  }
+}

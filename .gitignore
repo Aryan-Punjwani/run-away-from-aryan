@@ -1,0 +1,22 @@
+node_modules/
+dist/
+.pw-browsers/
+test-results/
+shots/
+*.log
+.DS_Store
+Thumbs.db
+
+# Never commit footage, reference frames or any photo other than assets/aryan-face.png
+*.mp4
+*.mov
+*.MOV
+*.webm
+*.mkv
+*.avi
+*.jpg
+*.jpeg
+*.heic
+*.HEIC
+frames/
+reference/
