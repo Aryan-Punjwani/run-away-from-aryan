@@ -66,8 +66,9 @@ function env(g: AudioParam, t: number, peak: number, attack: number, decay: numb
   g.exponentialRampToValueAtTime(0.0001, t + attack + decay);
 }
 
-function buildRhythm(ctx: Ctx, out: AudioNode): void {
-  const noise = noiseBuffer(ctx, 1);
+function buildRhythm(ctx: Ctx, out: AudioNode, bar: number): void {
+  const noise = stemNoise(ctx);
+  const abs = bar * BAR_S; // where this bar sits in the loop
   const kick = (t: number, v: number): void => {
     const o = ctx.createOscillator(), g = ctx.createGain();
     o.type = 'sine';
@@ -83,7 +84,7 @@ function buildRhythm(ctx: Ctx, out: AudioNode): void {
     f.type = type; f.frequency.value = freq; f.Q.value = q;
     env(g.gain, t, v, 0.002, dur);
     s.connect(f).connect(g).connect(out);
-    s.start(t, (t * 0.37) % 0.5); s.stop(t + dur + 0.05);
+    s.start(t, ((abs + t) * 0.37) % 0.5); s.stop(t + dur + 0.05);
   };
   const snare = (t: number, v: number): void => {
     hit(t, v * 0.55, 'bandpass', 1900, 0.7, 0.17);
@@ -114,27 +115,24 @@ function buildRhythm(ctx: Ctx, out: AudioNode): void {
     o2.start(t); o2.stop(t + 0.2);
   };
   const BASS_PAT = [0, 0, 12, 0, 0, 12, 0, 12];
-  for (let bar = 0; bar < 8; bar++) {
-    const t0 = bar * BAR_S;
-    for (let s = 0; s < 16; s++) {
-      const t = t0 + s * STEP_S;
-      if (s % 4 === 0) kick(t, 0.95);
-      if (bar % 2 === 1 && s === 10) kick(t, 0.6);
-      if (s === 4 || s === 12) snare(t, 0.8);
-      if (s % 4 === 2) hit(t, 0.2, 'highpass', 7200, 0.5, 0.09);
-      else if (s % 2 === 1) hit(t, 0.075, 'highpass', 8200, 0.5, 0.03);
-      if (s % 2 === 0) bass(t, BASS[bar] + BASS_PAT[s >> 1], 0.34);
-    }
-    if (bar === 3) { snare(t0 + 14 * STEP_S, 0.5); snare(t0 + 15 * STEP_S, 0.65); }
-    if (bar === 7) for (let s = 12; s < 16; s++) snare(t0 + s * STEP_S, 0.4 + (s - 12) * 0.14);
+  for (let s = 0; s < 16; s++) {
+    const t = s * STEP_S;
+    if (s % 4 === 0) kick(t, 0.95);
+    if (bar % 2 === 1 && s === 10) kick(t, 0.6);
+    if (s === 4 || s === 12) snare(t, 0.8);
+    if (s % 4 === 2) hit(t, 0.2, 'highpass', 7200, 0.5, 0.09);
+    else if (s % 2 === 1) hit(t, 0.075, 'highpass', 8200, 0.5, 0.03);
+    if (s % 2 === 0) bass(t, BASS[bar] + BASS_PAT[s >> 1], 0.34);
   }
+  if (bar === 3) { snare(14 * STEP_S, 0.5); snare(15 * STEP_S, 0.65); }
+  if (bar === 7) for (let s = 12; s < 16; s++) snare(s * STEP_S, 0.4 + (s - 12) * 0.14);
 }
 
-function buildHarmony(ctx: Ctx, out: AudioNode): void {
+function buildHarmony(ctx: Ctx, out: AudioNode, bar: number): void {
   // pad, ducked on every kick for a pumping feel
   const padBus = ctx.createGain();
   padBus.connect(out);
-  for (let b = 0; b < 32; b++) {
+  for (let b = 0; b < 8; b++) { // this bar's four kicks, and the next few while the pad rings out
     const t = b * 4 * STEP_S;
     padBus.gain.setValueAtTime(0.4, t);
     padBus.gain.linearRampToValueAtTime(1, t + 0.26);
@@ -142,21 +140,18 @@ function buildHarmony(ctx: Ctx, out: AudioNode): void {
   const padF = ctx.createBiquadFilter();
   padF.type = 'lowpass'; padF.frequency.value = 1500; padF.Q.value = 0.6;
   padF.connect(padBus);
-  for (let bar = 0; bar < 8; bar++) {
-    const t = bar * BAR_S;
-    for (const m of CHORDS[bar]) {
-      for (const det of [-7, 7]) {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = 'sawtooth';
-        o.frequency.value = mtof(m);
-        o.detune.value = det;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.034, t + 0.09);
-        g.gain.setValueAtTime(0.034, t + BAR_S - 0.12);
-        g.gain.linearRampToValueAtTime(0.0001, t + BAR_S + 0.04);
-        o.connect(g).connect(padF);
-        o.start(t); o.stop(t + BAR_S + 0.06);
-      }
+  for (const m of CHORDS[bar]) {
+    for (const det of [-7, 7]) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sawtooth';
+      o.frequency.value = mtof(m);
+      o.detune.value = det;
+      g.gain.setValueAtTime(0.0001, 0);
+      g.gain.linearRampToValueAtTime(0.034, 0.09);
+      g.gain.setValueAtTime(0.034, BAR_S - 0.12);
+      g.gain.linearRampToValueAtTime(0.0001, BAR_S + 0.04);
+      o.connect(g).connect(padF);
+      o.start(0); o.stop(BAR_S + 0.06);
     }
   }
   // plucked arpeggio, bouncing left / right
@@ -168,23 +163,21 @@ function buildHarmony(ctx: Ctx, out: AudioNode): void {
     return n;
   };
   const left = pan(-0.55), right = pan(0.55);
-  for (let bar = 0; bar < 8; bar++) {
-    const ch = CHORDS[bar];
-    const tones = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24, ch[1] + 24];
-    for (let s = 0; s < 16; s++) {
-      const t = bar * BAR_S + s * STEP_S;
-      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'square';
-      o.frequency.value = mtof(tones[ARP[s]]);
-      f.type = 'lowpass'; f.frequency.value = 2400; f.Q.value = 1.2;
-      env(g.gain, t, s % 4 === 0 ? 0.075 : 0.05, 0.003, 0.15);
-      o.connect(f).connect(g).connect(s % 2 ? right : left);
-      o.start(t); o.stop(t + 0.2);
-    }
+  const ch = CHORDS[bar];
+  const tones = [ch[0] + 12, ch[1] + 12, ch[2] + 12, ch[0] + 24, ch[1] + 24];
+  for (let s = 0; s < 16; s++) {
+    const t = s * STEP_S;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'square';
+    o.frequency.value = mtof(tones[ARP[s]]);
+    f.type = 'lowpass'; f.frequency.value = 2400; f.Q.value = 1.2;
+    env(g.gain, t, s % 4 === 0 ? 0.075 : 0.05, 0.003, 0.15);
+    o.connect(f).connect(g).connect(s % 2 ? right : left);
+    o.start(t); o.stop(t + 0.2);
   }
 }
 
-function buildLead(ctx: Ctx, out: AudioNode): void {
+function buildLead(ctx: Ctx, out: AudioNode, bar: number): void {
   const bus = ctx.createGain();
   bus.connect(out);
   // one echo, three 16ths later
@@ -197,8 +190,9 @@ function buildLead(ctx: Ctx, out: AudioNode): void {
   lfoG.gain.value = 9; // cents of vibrato
   lfo.connect(lfoG);
   lfo.start(0);
-  for (const [bar, step, midi, len] of LEAD) {
-    const t = bar * BAR_S + step * STEP_S;
+  for (const [noteBar, step, midi, len] of LEAD) {
+    if (noteBar !== bar) continue;
+    const t = step * STEP_S;
     const d = len * STEP_S;
     const f = ctx.createBiquadFilter(), g = ctx.createGain();
     f.type = 'lowpass'; f.frequency.value = 3200; f.Q.value = 0.8;
@@ -221,32 +215,89 @@ function buildLead(ctx: Ctx, out: AudioNode): void {
 }
 
 /** Two bars of urgency that sit on top of every chord (an A pedal): plays while Aryan is close. */
-function buildTension(ctx: Ctx, out: AudioNode): void {
+function buildTension(ctx: Ctx, out: AudioNode, bar: number): void {
   const GALLOP = [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1];
-  for (let bar = 0; bar < 2; bar++) {
-    for (let s = 0; s < 16; s++) {
-      if (!GALLOP[s]) continue;
-      const t = bar * BAR_S + s * STEP_S;
-      const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
-      o.type = 'sawtooth';
-      o.frequency.value = mtof(s % 4 === 0 ? 69 : bar === 1 && s > 11 ? 70 : 57);
-      f.type = 'bandpass'; f.frequency.value = 1500 + (bar * 16 + s) * 45; f.Q.value = 2.5;
-      env(g.gain, t, 0.3, 0.003, 0.085);
-      o.connect(f).connect(g).connect(out);
-      o.start(t); o.stop(t + 0.12);
-    }
+  for (let s = 0; s < 16; s++) {
+    if (!GALLOP[s]) continue;
+    const t = s * STEP_S;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.value = mtof(s % 4 === 0 ? 69 : bar === 1 && s > 11 ? 70 : 57);
+    f.type = 'bandpass'; f.frequency.value = 1500 + (bar * 16 + s) * 45; f.Q.value = 2.5;
+    env(g.gain, t, 0.3, 0.003, 0.085);
+    o.connect(f).connect(g).connect(out);
+    o.start(t); o.stop(t + 0.12);
   }
 }
 
-async function renderStem(build: (ctx: Ctx, out: AudioNode) => void, bars: number, channels: number): Promise<AudioBuffer | null> {
-  const w = window as unknown as { OfflineAudioContext?: typeof OfflineAudioContext; webkitOfflineAudioContext?: typeof OfflineAudioContext };
-  const Off = w.OfflineAudioContext ?? w.webkitOfflineAudioContext;
-  if (!Off) return null;
-  const loopLen = bars * BAR;
-  const tail = Math.floor(SR * 1.1);
-  const off = new Off(channels, loopLen + tail, SR);
-  build(off, off.destination);
-  const rendered: AudioBuffer = await new Promise((resolve, reject) => {
+// ------------------------------------------------------------------ offline rendering
+// Each bar is rendered on its own small offline context and the results are laid end to end.
+// One context for the whole loop would hold ~800 nodes for 16 seconds and takes several seconds
+// to render; a bar at a time is 20x less work, runs on several threads at once, and never blocks
+// the page for more than a few milliseconds. The music is ready by the time the start screen is.
+type BarBuilder = (ctx: Ctx, out: AudioNode, bar: number) => void;
+type OfflineCtor = new (channels: number, length: number, sampleRate: number) => OfflineAudioContext;
+type Gate = <T>(job: () => Promise<T>) => Promise<T>;
+
+const TAIL = Math.floor(SR * 1.1); // room for a bar's last notes (and their echo) to ring out
+
+let stemNoiseBuf: AudioBuffer | null = null;
+/** One second of white noise shared by every bar of the drum stem. */
+function stemNoise(ctx: Ctx): AudioBuffer {
+  if (!stemNoiseBuf) stemNoiseBuf = noiseBuffer(ctx, 1);
+  return stemNoiseBuf;
+}
+
+function offlineCtor(): OfflineCtor | null {
+  const w = window as unknown as { OfflineAudioContext?: OfflineCtor; webkitOfflineAudioContext?: OfflineCtor };
+  return w.OfflineAudioContext ?? w.webkitOfflineAudioContext ?? null;
+}
+
+/**
+ * At most `max` jobs at a time, first come first served, and never two starts in the same
+ * breath: setting up a bar takes a few milliseconds of main-thread time, so starts are spaced
+ * out to leave room for frames in between.
+ */
+function makeGate(max: number, spacingMs: number): Gate {
+  let running = 0;
+  let lastStart = -1e9;
+  let timer = 0;
+  const waiting: (() => void)[] = [];
+  const pump = (): void => {
+    timer = 0;
+    if (!waiting.length || running >= max) return;
+    const wait = lastStart + spacingMs - performance.now();
+    if (wait > 0) {
+      timer = window.setTimeout(pump, wait);
+      return;
+    }
+    lastStart = performance.now();
+    running++;
+    (waiting.shift() as () => void)();
+    if (waiting.length && running < max) timer = window.setTimeout(pump, spacingMs);
+  };
+  return <T>(job: () => Promise<T>): Promise<T> =>
+    new Promise<T>((resolve, reject) => {
+      waiting.push(() => {
+        let p: Promise<T>;
+        try {
+          p = job();
+        } catch (err) {
+          p = Promise.reject(err);
+        }
+        p.then(resolve, reject).then(() => {
+          running--;
+          if (!timer) timer = window.setTimeout(pump, 0);
+        });
+      });
+      if (!timer) timer = window.setTimeout(pump, 0);
+    });
+}
+
+function renderBar(Off: OfflineCtor, build: BarBuilder, bar: number, channels: number): Promise<AudioBuffer> {
+  const off = new Off(channels, BAR + TAIL, SR);
+  build(off, off.destination, bar);
+  return new Promise((resolve, reject) => {
     let done = false;
     off.oncomplete = (e) => { if (!done) { done = true; resolve(e.renderedBuffer); } };
     try {
@@ -256,13 +307,33 @@ async function renderStem(build: (ctx: Ctx, out: AudioNode) => void, bars: numbe
       reject(err);
     }
   });
-  // fold the tail back onto the start so the loop is seamless
-  const out = off.createBuffer(channels, loopLen, SR);
-  for (let c = 0; c < channels; c++) {
-    const src = rendered.getChannelData(c), dst = out.getChannelData(c);
-    dst.set(src.subarray(0, loopLen));
-    for (let i = 0; i < tail; i++) dst[i] += src[loopLen + i];
+}
+
+async function renderStem(build: BarBuilder, bars: number, channels: number, gate: Gate): Promise<AudioBuffer | null> {
+  const Off = offlineCtor();
+  if (!Off) return null;
+  const loopLen = bars * BAR;
+  let out: AudioBuffer;
+  try {
+    out = new AudioBuffer({ numberOfChannels: channels, length: loopLen, sampleRate: SR });
+  } catch {
+    out = new Off(1, 1, SR).createBuffer(channels, loopLen, SR);
   }
+  const jobs: Promise<void>[] = [];
+  for (let bar = 0; bar < bars; bar++) {
+    jobs.push(gate(() => renderBar(Off, build, bar, channels)).then((part) => {
+      // lay the bar into the loop; whatever rings past the end wraps round to the start, so it loops seamlessly
+      for (let c = 0; c < channels; c++) {
+        const src = part.getChannelData(c), dst = out.getChannelData(c);
+        let j = bar * BAR;
+        for (let i = 0; i < src.length; i++) {
+          dst[j] += src[i];
+          if (++j === loopLen) j = 0;
+        }
+      }
+    }));
+  }
+  await Promise.all(jobs);
   return out;
 }
 
@@ -279,11 +350,14 @@ export class GameAudio {
   private humFilter!: BiquadFilterNode;
   private humOsc!: OscillatorNode;
   private noise!: AudioBuffer;
+  private silence!: AudioBuffer;
   private stems: (AudioBuffer | null)[] = [null, null, null, null];
   private stemGains: GainNode[] = [];
   private stemSrc: (AudioBufferSourceNode | null)[] = [null, null, null, null];
   private stemLevel = [0, 0, 0, 0];
   private rendering: Promise<void> | null = null;
+  private stemsDone = false;
+  private musicT0 = 0;
   private musicOn = false;
   private wantMusic = false;
   private lastMix = 0;
@@ -299,25 +373,59 @@ export class GameAudio {
   /** Start composing the music stems. Safe before any user gesture. */
   prerender(): void {
     if (this.rendering) return;
-    this.rendering = (async () => {
+    const gate = makeGate(3, 14);
+    const one = async (i: number, build: BarBuilder, bars: number, channels: number): Promise<void> => {
       try {
-        this.stems[STEM_RHYTHM] = await renderStem(buildRhythm, 8, 1);
-        this.stems[STEM_HARMONY] = await renderStem(buildHarmony, 8, 2);
-        this.stems[STEM_LEAD] = await renderStem(buildLead, 8, 1);
-        this.stems[STEM_TENSION] = await renderStem(buildTension, 2, 1);
+        this.stems[i] = await renderStem(build, bars, channels, gate);
       } catch {
-        /* no music on this browser; effects still work */
+        /* this stem stays silent; the rest of the music and all effects still work */
       }
-      if (this.wantMusic) this.startMusic();
-    })();
+      if (this.musicOn) this.joinStem(i);
+      else if (this.wantMusic) this.startMusic();
+    };
+    // drums and bass first: the music can start as soon as they exist, the rest joins in time
+    this.rendering = Promise.all([
+      one(STEM_RHYTHM, buildRhythm, 8, 1),
+      one(STEM_HARMONY, buildHarmony, 8, 2),
+      one(STEM_LEAD, buildLead, 8, 1),
+      one(STEM_TENSION, buildTension, 2, 1),
+    ]).then(() => { this.stemsDone = true; });
   }
 
-  /** Must be called from a user gesture (first tap / key): creates and unlocks the context. */
+  /**
+   * Call from user gestures (tap / key). Browsers only let sound start inside a gesture, so this is
+   * what actually turns the output on. It stays cheap: the slow part, creating the audio context,
+   * was already done by build() while the game was loading.
+   */
   unlock(): void {
-    if (this.ctx) {
-      if (this.ctx.state !== 'running' && !document.hidden) void this.ctx.resume().catch(() => undefined);
-      return;
+    if (!this.ctx) this.build();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (ctx.state !== 'running' && !document.hidden) {
+      if (!this.unlocked) {
+        // older iOS: a silent buffer played inside the gesture unlocks output
+        try {
+          const b = ctx.createBufferSource();
+          b.buffer = this.silence;
+          b.connect(ctx.destination);
+          b.start(0);
+        } catch {
+          /* resume() below is what matters */
+        }
+      }
+      void ctx.resume().then(() => { this.unlocked = true; }).catch(() => undefined);
     }
+    this.prerender();
+    if (this.wantMusic) this.startMusic();
+  }
+
+  /**
+   * Create the audio context and the whole mixer. Safe before any gesture: the context just stays
+   * suspended until unlock(). Creating it can take a noticeable moment on some devices, which is
+   * why it happens behind the loading screen and not on the player's first swipe.
+   */
+  build(): void {
+    if (this.ctx) return;
     const w = window as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext };
     const AC = w.AudioContext ?? w.webkitAudioContext;
     if (!AC) return;
@@ -370,15 +478,7 @@ export class GameAudio {
     this.humOsc.connect(hof).connect(hog).connect(this.humGain);
     this.humOsc.start();
 
-    // iOS: a silent buffer played inside the gesture unlocks output
-    const b = ctx.createBufferSource();
-    b.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-    b.connect(ctx.destination);
-    b.start(0);
-    if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
-    this.unlocked = true;
-    this.prerender();
-    if (this.wantMusic) this.startMusic();
+    this.silence = ctx.createBuffer(1, 1, ctx.sampleRate);
   }
 
   get ready(): boolean {
@@ -405,19 +505,23 @@ export class GameAudio {
     this.wantMusic = true;
     const ctx = this.ctx;
     if (!ctx || this.musicOn || !this.stems[STEM_RHYTHM]) return;
-    const t = ctx.currentTime + 0.06;
-    for (let i = 0; i < 4; i++) {
-      const buf = this.stems[i];
-      if (!buf) continue;
-      const s = ctx.createBufferSource();
-      s.buffer = buf;
-      s.loop = true;
-      s.connect(this.stemGains[i]);
-      s.start(t);
-      this.stemSrc[i] = s;
-    }
+    this.musicT0 = ctx.currentTime + 0.06;
     this.musicOn = true;
+    for (let i = 0; i < 4; i++) this.joinStem(i);
     this.lastMix = 0;
+  }
+
+  /** Start one stem in time with the others. A stem that finishes rendering late joins mid-loop. */
+  private joinStem(i: number): void {
+    const ctx = this.ctx, buf = this.stems[i];
+    if (!ctx || !buf || !this.musicOn || this.stemSrc[i]) return;
+    const s = ctx.createBufferSource();
+    s.buffer = buf;
+    s.loop = true;
+    s.connect(this.stemGains[i]);
+    const when = Math.max(this.musicT0, ctx.currentTime + 0.06);
+    s.start(when, (when - this.musicT0) % buf.duration);
+    this.stemSrc[i] = s;
   }
 
   /**
@@ -447,7 +551,7 @@ export class GameAudio {
     this.musicFilter.frequency.setTargetAtTime(cutoff, t, 0.12);
     // the tape slows when you are caught, and snaps back on restart
     const tape = mode === 3 ? 0.84 : 1 + (playing ? speedK * 0.035 + boostK * 0.04 : 0);
-    if (Math.abs(tape - this.tape) > 0.004) {
+    if (this.stemsDone && Math.abs(tape - this.tape) > 0.004) { // (not while a stem could still join: it would land out of time)
       this.tape = tape;
       for (const s of this.stemSrc) if (s) s.playbackRate.setTargetAtTime(tape, t, mode === 3 ? 0.25 : 0.4);
     }

@@ -132,13 +132,15 @@ export class Game {
 
     // compile every shader up front so the first run never hitches
     this.view.prewarm();
+    // same idea for sound: build the mixer now (it stays silent until the first tap unlocks it)
+    // and start composing the music, which renders on background threads
+    this.audio.build();
+    this.audio.prerender();
     this.goMenu();
     this.checkRotate();
 
     installDebug(this);
     requestAnimationFrame(this.loop);
-    // compose the music while the player reads the start screen
-    window.setTimeout(() => this.audio.prerender(), 250);
   }
 
   private fail(msg: string): void {
@@ -157,7 +159,13 @@ export class Game {
     this.dateKey = torontoDateKey();
     this.ui.hideOver();
     this.ui.showMenu(this.mode, this.dateKey, bestFor(this.mode, this.dateKey));
+    this.syncMenuBand();
     this.sharer.cancel();
+  }
+
+  private syncMenuBand(): void {
+    const b = this.ui.menuBand();
+    this.view.setMenuBand(b.top, b.bottom);
   }
 
   setMode(m: Mode): void {
@@ -309,6 +317,7 @@ export class Game {
     this.state = 'over';
     this.timeScale = 1;
     this.view.setScene('over');
+    this.view.headHidden = false;
     this.ui.hideFaceZoom();
     if (this.last) {
       this.ui.showOver(this.last, this.clock);
@@ -425,6 +434,7 @@ export class Game {
       this.stage.resize();
       this.input.resize();
       this.checkRotate();
+      if (this.state === 'menu') this.syncMenuBand();
       this.rendered = false;
     }
 

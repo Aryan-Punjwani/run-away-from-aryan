@@ -8,7 +8,7 @@
 // A row that would break this is pushed further away until it holds (K = 4 reaches any cell), so an
 // impossible wall or a dead end can never be emitted.
 
-import { CFG, LANE_X, ROW_Y, beatSeconds, difficultyAt, speedAt } from '../config';
+import { CFG, LANE_X, ROW_Y, beatAt, difficultyAt, speedAt } from '../config';
 import { Rng } from '../core/rng';
 import { PATTERNS, PB, PatternDef, ObSpec } from './patterns';
 import {
@@ -222,7 +222,7 @@ export class Course {
     const diff = difficultyAt(prev.back);
     const need = stepsNeeded(prev.mask, mask);
     // wanted gap, from the pattern rhythm
-    let gap = beats * beatSeconds(diff) * speedAt(prev.back);
+    let gap = beats * beatAt(prev.back) * speedAt(prev.back);
     // required gap, from the fairness model (with 4% slack so the validator never sits on the edge)
     const tNeed = (need === 0 ? 0.3 : CFG.REACT_T + need * CFG.STEP_T) * 1.04 + 0.01;
     for (let it = 0; it < 4; it++) {

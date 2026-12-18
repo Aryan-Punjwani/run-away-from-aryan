@@ -93,6 +93,8 @@ export class View {
   private camZ = 6.4;
   private camPitch = -0.1;
   private shift = 0.14; // lens shift: moves the vanishing point up on the start screen
+  private bandTop = 0; // free screen space on the start screen (CSS px), between the title and the buttons
+  private bandBottom = 0;
   private shiftApplied = -1;
   private fovApplied = -1;
   private aspectApplied = -1;
@@ -257,6 +259,12 @@ export class View {
       if (p.view >= 0) pool[p.view].visible = false;
       p.view = -1;
     };
+  }
+
+  /** The start screen tells the camera where the free space is. */
+  setMenuBand(top: number, bottom: number): void {
+    this.bandTop = top;
+    this.bandBottom = bottom;
   }
 
   // ---------------------------------------------------------------- scene changes
@@ -603,7 +611,7 @@ export class View {
     let follow = 7;
     if (s === 'menu') {
       // hovering right behind the player, looming into frame
-      tx = (this.stage.portrait ? -0.62 : -0.9) + Math.sin(t * 0.9) * 0.12;
+      tx = (this.stage.portrait ? -0.5 : -0.9) + Math.sin(t * 0.9) * 0.08;
       ty = -0.42 + Math.sin(t * 1.7) * 0.1;
       tz = 2.9;
       follow = 3;
@@ -697,6 +705,19 @@ export class View {
       fovT = base + (portrait ? 10 : 6);
       shiftT = portrait ? 0.14 : 0.03;
       rate = 3;
+      if (portrait && this.bandBottom > this.bandTop) {
+        // Phones come in every height (and browser toolbars eat into it): frame Aryan's face in the
+        // gap between the title and the buttons, zooming out a little when that gap is small.
+        const H = this.stage.height;
+        const band = Math.max(80, this.bandBottom - this.bandTop);
+        const zoom = Math.max(0.7, Math.min(1, band / (0.3 * H)));
+        fovT = (2 * Math.atan(Math.tan(((base + 10) * Math.PI) / 360) / zoom) * 180) / Math.PI;
+        _v.set(-0.5, -0.42 + 0.95, 2.9).project(cam);
+        const yNow = (-_v.y * 0.5 + 0.5) * H;
+        const yWant = this.bandTop + band * 0.5;
+        const cur = this.shiftApplied > -0.5 ? this.shiftApplied : this.shift;
+        shiftT = Math.max(-0.04, Math.min(0.32, cur + (yNow - yWant) / H));
+      }
     } else if (s === 'caught' || s === 'over') {
       tx = w.px * 0.85;
       ty = w.py * 0.9 + 1.3;
@@ -810,24 +831,35 @@ export class View {
     out.y = (-_v.y * 0.5 + 0.5) * this.stage.height;
   }
 
-  /** Compile every shader and upload every texture before the first run. */
+  /**
+   * Compile every shader, upload every texture and actually draw every model once before the
+   * first run. Drawing matters: phones build the GPU pipeline for a material the first time it
+   * is really drawn, and that would otherwise be a hitch the first time each obstacle shows up.
+   */
   prewarm(): void {
-    const groups: THREE.Object3D[] = [];
+    const hidden: THREE.Object3D[] = [];
+    const culled: THREE.Object3D[] = [];
     this.stage.scene.traverse((o) => {
       if (!o.visible) {
         o.visible = true;
-        groups.push(o);
+        hidden.push(o);
+      }
+      if (o.frustumCulled) {
+        o.frustumCulled = false;
+        culled.push(o);
       }
     });
-    this.coinMesh.count = 1;
+    const coins = this.coinMesh.count;
+    if (coins === 0) this.coinMesh.count = 1;
     try {
       this.stage.renderer.compile(this.stage.scene, this.stage.camera);
-      this.stage.renderer.render(this.stage.scene, this.stage.camera);
+      this.stage.render();
     } catch {
       /* ignore */
     }
-    for (const g of groups) g.visible = false;
-    this.coinMesh.count = 0;
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    this.coinMesh.count = coins;
   }
 }
 

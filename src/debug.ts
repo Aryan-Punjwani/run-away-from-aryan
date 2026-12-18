@@ -10,6 +10,26 @@ import { BOT_STRICT, Bot, BotOpts } from './sim/bot';
 import { Course } from './sim/generator';
 
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'];
+const SWIPE = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+let touchId = 1;
+
+/** A finger swipe on the canvas, as the browser would deliver it (start, two moves, end). */
+function swipe(dir: number): void {
+  const el = document.getElementById('game');
+  if (!el || typeof Touch === 'undefined') return;
+  const id = touchId++;
+  const x0 = window.innerWidth * 0.5, y0 = window.innerHeight * 0.62;
+  const fire = (type: string, x: number, y: number): void => {
+    const t = new Touch({ identifier: id, target: el, clientX: x, clientY: y, pageX: x, pageY: y });
+    const list = type === 'touchend' ? [] : [t];
+    el.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: list, targetTouches: list, changedTouches: [t] }));
+  };
+  const [dx, dy] = SWIPE[dir];
+  fire('touchstart', x0, y0);
+  fire('touchmove', x0 + dx * 14, y0 + dy * 14);
+  fire('touchmove', x0 + dx * 34, y0 + dy * 34);
+  fire('touchend', x0 + dx * 40, y0 + dy * 40);
+}
 
 export function installDebug(game: Game): void {
   let params: URLSearchParams;
@@ -23,8 +43,11 @@ export function installDebug(game: Game): void {
   let bot: Bot | null = null;
   const api = {
     game,
-    /** Attach (or with null, detach) the autopilot. `keys: true` sends real keyboard events. */
-    bot(opts: Partial<BotOpts> | null, keys = true, lateDodge = 0): void {
+    /**
+     * Attach (or with null, detach) the autopilot. `via`: true = real keyboard events, 'touch' = real
+     * touch swipes on the canvas, false = straight into the simulation.
+     */
+    bot(opts: Partial<BotOpts> | null, via: boolean | 'touch' = true, lateDodge = 0): void {
       if (!opts) {
         bot = null;
         game.beforeStep = null;
@@ -32,7 +55,9 @@ export function installDebug(game: Game): void {
       }
       bot = new Bot(game.world, { ...BOT_STRICT, ...opts });
       bot.lateDodge = lateDodge;
-      if (keys) {
+      if (via === 'touch') {
+        bot.act = (dir: number) => swipe(dir);
+      } else if (via) {
         bot.act = (dir: number) => {
           window.dispatchEvent(new KeyboardEvent('keydown', { code: KEYS[dir], key: KEYS[dir], bubbles: true }));
         };

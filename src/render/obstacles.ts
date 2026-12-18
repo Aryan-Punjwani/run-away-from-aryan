@@ -527,7 +527,7 @@ class DroneView extends GroupView {
 
 // ---- birds (one instanced draw call for every bird on screen)
 const BIRDS_PER_FLOCK = 8;
-const FLOCKS = 6;
+const FLOCKS = 8;
 
 function birdGeometry(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
@@ -784,15 +784,15 @@ class StormView extends GroupView {
     this.cloudMat.customProgramCacheKey = sh.cloudMat.customProgramCacheKey;
     const cloud = new THREE.Mesh(sh.cloud, this.cloudMat);
     cloud.position.y = 5.25;
-    this.boltMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide });
+    this.boltMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true });
     this.glowMat = new THREE.MeshBasicMaterial({
-      color: 0x8fd4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+      color: 0x8fd4ff, transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true,
     });
     this.bolt = new THREE.Mesh(sh.bolts[idx % sh.bolts.length], this.boltMat);
     this.boltGlow = new THREE.Mesh(sh.glows[idx % sh.glows.length], this.glowMat);
     this.bolt.renderOrder = 22; this.boltGlow.renderOrder = 21;
     this.colMat = new THREE.MeshBasicMaterial({
-      color: 0xfff2a0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide,
+      color: 0xfff2a0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true,
     });
     this.column = new THREE.Mesh(sh.column, this.colMat);
     this.column.renderOrder = 15;
@@ -884,8 +884,10 @@ function stormShared(mats: Mats): StormShared {
 
 // ------------------------------------------------------------------ the kit: pools for everything
 const POOL: Record<number, number> = {
-  [K.Tower]: 16, [K.Corner]: 6, [K.Mast]: 14, [K.Billboard]: 9, [K.Heli]: 7, [K.Drone]: 22,
-  [K.Birds]: FLOCKS, [K.Blimp]: 4, [K.Crane]: 4, [K.Storm]: 8,
+  // measured over 400 courses, the most alive at once is: tower 10, corner 4, mast 15, billboard 8 + 4 tall,
+  // heli 5, drone 18, birds 5, blimp 3, crane 3, storm 7. Pools keep a margin on top.
+  [K.Tower]: 16, [K.Corner]: 7, [K.Mast]: 21, [K.Billboard]: 18, [K.Heli]: 8, [K.Drone]: 26,
+  [K.Birds]: FLOCKS, [K.Blimp]: 5, [K.Crane]: 5, [K.Storm]: 10,
 };
 
 export class ObstacleKit {
@@ -905,7 +907,7 @@ export class ObstacleKit {
     scene.add(this.towers.mesh, this.birds.mesh);
 
     const adMat = addNearFade(new THREE.MeshBasicMaterial({ map: buildAdAtlas(face) }));
-    const discMat = new THREE.MeshBasicMaterial({ color: 0xdfe6f5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+    const discMat = new THREE.MeshBasicMaterial({ color: 0xdfe6f5, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
     const mastG = mastGeo(), heliG = heliGeo(), droneG = droneGeo(), blimpG = blimpGeo(), craneG = craneGeo();
     const storm = stormShared(mats);
 
@@ -915,8 +917,8 @@ export class ObstacleKit {
     for (let i = 0; i < POOL[K.Tower]; i++) add(new TowerView(this.towers, mats, scene, i % 3, K.Tower));
     for (let i = 0; i < POOL[K.Corner]; i++) add(new TowerView(this.towers, mats, scene, 0, K.Corner));
     for (let i = 0; i < POOL[K.Mast]; i++) add(new MastView(scene, mats, mastG));
-    for (let i = 0; i < 6; i++) { const b = new BillboardView(scene, mats, adMat, i % 4, false); this.boards.push(b); add(b); }
-    for (let i = 0; i < 4; i++) { const b = new BillboardView(scene, mats, adMat, i % 2, true); this.tallBoards.push(b); add(b); }
+    for (let i = 0; i < 12; i++) { const b = new BillboardView(scene, mats, adMat, i % 4, false); this.boards.push(b); add(b); }
+    for (let i = 0; i < 6; i++) { const b = new BillboardView(scene, mats, adMat, i % 2, true); this.tallBoards.push(b); add(b); }
     for (let i = 0; i < POOL[K.Heli]; i++) add(new HeliView(scene, mats, heliG, discMat));
     for (let i = 0; i < POOL[K.Drone]; i++) add(new DroneView(scene, mats, droneG));
     for (let i = 0; i < POOL[K.Birds]; i++) add(new BirdsView(this.birds, i * BIRDS_PER_FLOCK));

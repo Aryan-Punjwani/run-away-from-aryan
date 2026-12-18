@@ -64,6 +64,8 @@ export class Stage {
   private highStreak = 0;
   private qCooldown = 3;
   private upgrades = 0;
+  private fpsBeforeDrop = 0; // frame rate that triggered the last quality drop (0 = nothing to judge)
+  private levelBeforeDrop = 0;
   fps = 60;
   effects = 1; // 1 = all effects, lower = fewer particles / clouds
   onQuality: ((level: number) => void) | null = null;
@@ -84,6 +86,7 @@ export class Stage {
     this.renderer.info.autoReset = true;
 
     this.scene.fog = new THREE.FogExp2(FOG_COLOR, FOG_DENSITY);
+    this.scene.matrixWorldAutoUpdate = false; // see updateVisible()
 
     this.camera = new THREE.PerspectiveCamera(66, 1, 0.25, 1400);
     this.camera.rotation.order = 'YXZ';
@@ -144,7 +147,12 @@ export class Stage {
     if (this.onQuality) this.onQuality(level);
   }
 
-  /** Feed real frame times. Drops resolution when the device can't hold ~60 fps. */
+  /**
+   * Feed real frame times. Drops resolution when the device can't hold ~60 fps, but only keeps a
+   * drop that actually bought frames. If lowering resolution changes nothing, the limit is not the
+   * graphics chip (iPhone Low Power Mode caps every page at 30 fps, for one), and a blurrier
+   * picture would be all loss: put the resolution back and stop adjusting.
+   */
   trackFrame(dtReal: number, active: boolean): void {
     if (!active || dtReal <= 0 || dtReal > 0.25) return;
     this.fpsAcc += dtReal;
@@ -158,10 +166,21 @@ export class Stage {
       this.qCooldown--;
       return;
     }
+    if (this.fpsBeforeDrop > 0) {
+      const gained = this.fps > this.fpsBeforeDrop * 1.12;
+      this.fpsBeforeDrop = 0;
+      if (!gained) {
+        this.setQuality(this.levelBeforeDrop);
+        this.autoQuality = false;
+        return;
+      }
+    }
     if (this.fps < 51) {
       this.lowStreak++;
       this.highStreak = 0;
       if (this.lowStreak >= 2 && this.qLevel < QUALITY_STEPS.length - 1) {
+        this.fpsBeforeDrop = this.fps;
+        this.levelBeforeDrop = this.qLevel;
         this.setQuality(this.qLevel + (this.fps < 38 ? 2 : 1));
         this.lowStreak = 0;
         this.qCooldown = 2;
@@ -181,8 +200,26 @@ export class Stage {
   }
 
   render(): void {
+    updateVisible(this.scene, false);
     this.renderer.render(this.scene, this.camera);
   }
+}
+
+/**
+ * Three's own scene update recomputes every object's matrices each frame, including the few
+ * hundred pooled obstacle parts that are parked and hidden. This walks only what is visible.
+ */
+function updateVisible(o: THREE.Object3D, force: boolean): void {
+  if (o.visible === false) return;
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force) {
+    if (o.parent === null) o.matrixWorld.copy(o.matrix);
+    else o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix);
+    o.matrixWorldNeedsUpdate = false;
+    force = true;
+  }
+  const c = o.children;
+  for (let i = 0, l = c.length; i < l; i++) updateVisible(c[i], force);
 }
 
 // ---------------------------------------------------------------- small geometry toolkit

@@ -90,6 +90,7 @@ export class UI {
 
   // cached HUD state, so the DOM is only touched when something changed
   private lastScore = -1;
+  private lastSize = 0;
   private lastCoins = -1;
   private lastMult = -1;
   private lastMeter = -1;
@@ -176,6 +177,12 @@ export class UI {
     this.danger(0);
   }
 
+  /** Free vertical space on the start screen, between the title and the buttons (CSS px). */
+  menuBand(): { top: number; bottom: number } {
+    const title = $('title'), bottom = $('menu-bottom');
+    return { top: title.offsetTop + title.offsetHeight, bottom: bottom.offsetTop };
+  }
+
   setMode(mode: Mode, yourBest: number): void {
     $('mode-daily').classList.toggle('on', mode === 'daily');
     $('mode-endless').classList.toggle('on', mode === 'endless');
@@ -238,6 +245,13 @@ export class UI {
     if (sc !== this.lastScore && (this.frame & 1) === 0) {
       this.lastScore = sc;
       this.scoreEl.textContent = fmt(sc);
+      // long scores shrink a little so they never run into the Aryan meter
+      const size = sc >= 100000 ? 2 : sc >= 10000 ? 1 : 0;
+      if (size !== this.lastSize) {
+        this.lastSize = size;
+        this.scoreEl.classList.toggle('long', size === 1);
+        this.scoreEl.classList.toggle('xlong', size === 2);
+      }
     }
     if (w.coinCount !== this.lastCoins) {
       this.lastCoins = w.coinCount;

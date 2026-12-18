@@ -40,6 +40,7 @@ npm run dev        # play at http://localhost:5173
 npm run build      # type-check and build into dist/
 npm run test:fair  # generate hundreds of courses and prove each one is beatable
 npm run test:play  # play-test the game in a real browser (phone and desktop)
+npm run test:perf  # frame pacing and hitch check
 ```
 
 ## Publish an update
@@ -50,6 +51,9 @@ npm run deploy
 
 That builds, commits, pushes, and waits until the new version is live on GitHub Pages
 (the workflow in `.github/workflows/deploy.yml` does the publishing).
+
+To change the score to beat, edit `ARYAN_BEST` in `src/config.ts` and deploy. Speed, spacing and every other
+difficulty knob live in the same file.
 
 ## How it is built
 

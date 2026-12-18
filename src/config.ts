@@ -33,7 +33,9 @@ export const CFG = {
   REACT_T: 0.22, // seconds of reaction before the first swipe
   STEP_T: 0.17, // seconds budgeted per swipe
   BEAT_EASY: 1.08, // seconds between rows at the start
-  BEAT_HARD: 0.66, // seconds between rows at top difficulty
+  BEAT_HARD: 0.66, // seconds between rows when top speed is reached
+  BEAT_END: 0.54, // ...and it keeps tightening slowly after that, so every run ends eventually
+  END_D: 4500, // metres after RAMP_D over which that happens
 
   // --- chaser
   CLOSE_TIME: 7.0, // seconds Aryan stays close after a stumble
@@ -46,12 +48,12 @@ export const CFG = {
   MULT_D: 340, // metres per +1 multiplier
   MULT_MAX: 10,
   COIN_PTS: 10,
-  NEAR_PTS: 50,
+  NEAR_PTS: 40,
   NEAR_STREAK_MAX: 5,
   NEAR_STREAK_T: 4.0,
   SMASH_PTS: 30,
-  NEAR_T: 0.28, // "on a collision course" this many seconds before impact = near miss if dodged
-  NEAR_GAP: 0.26, // or passing closer than this (metres)
+  NEAR_T: 0.33, // "on a collision course" this many seconds before impact = near miss if dodged
+  NEAR_GAP: 0.4, // or passing closer than this (metres)
 
   // --- pickups
   COIN_R: 1.15,
@@ -70,8 +72,16 @@ export const CFG = {
   STORM_STRIKE_T: 0.34, // bolt is live for the last 0.34 s
 } as const;
 
-/** Aryan's best: set from the best legit test-run score. */
-export const ARYAN_BEST = 12000;
+/**
+ * Aryan's best: the score to beat, shown on the start screen and as the banner you fly through.
+ *
+ * ARYAN: replace this number with your own real best whenever you like, then run `npm run deploy`.
+ *
+ * Until then it is the best of 12 runs by the human-speed test pilot (tests/pilot.mjs: 0.4 s
+ * reactions, a quarter of a second per swipe, misreads 7% of rows, real touch swipes in the real
+ * game). That run lasted 97 seconds and covered 4.6 km. The same pilot's median was 6,311.
+ */
+export const ARYAN_BEST = 36721;
 
 export const GAME_URL_FALLBACK = 'https://github.com/';
 export const CREDIT_URL = 'https://instagram.com/thearyanpunj';
@@ -88,6 +98,10 @@ export function difficultyAt(d: number): number {
   return t <= 0 ? 0 : t >= 1 ? 1 : t;
 }
 
-export function beatSeconds(diff: number): number {
-  return CFG.BEAT_EASY + (CFG.BEAT_HARD - CFG.BEAT_EASY) * Math.pow(diff, 0.85);
+/** Seconds between rows of obstacles at course distance d (before the fairness check stretches a gap). */
+export function beatAt(d: number): number {
+  if (d < CFG.RAMP_D) return CFG.BEAT_EASY + (CFG.BEAT_HARD - CFG.BEAT_EASY) * Math.pow(difficultyAt(d), 0.85);
+  let t = (d - CFG.RAMP_D) / CFG.END_D;
+  if (t > 1) t = 1;
+  return CFG.BEAT_HARD + (CFG.BEAT_END - CFG.BEAT_HARD) * t * t * (3 - 2 * t);
 }

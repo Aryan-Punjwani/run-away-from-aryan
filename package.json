@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test:fair": "tsx tests/fairness.ts",
     "test:play": "node tests/play.mjs",
+    "test:perf": "node tests/perf.mjs",
     "icons": "node scripts/make-icons.mjs",
     "deploy": "node scripts/deploy.mjs"
   },

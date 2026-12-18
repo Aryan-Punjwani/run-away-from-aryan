@@ -126,7 +126,7 @@ export class Flame {
           uCore: { value: F_WARM.core.clone() }, uMid: { value: F_WARM.mid.clone() }, uTip: { value: F_WARM.tip.clone() },
           uAlpha: { value: alpha },
         },
-        transparent: true, depthWrite: false, side: THREE.DoubleSide,
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
       });
     const m = { outer: mk(0.82), inner: mk(1) };
     m.inner.uniforms.uMid.value.set(0xffe27a);

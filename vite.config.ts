@@ -8,8 +8,12 @@ const SITE_URL = (process.env.SITE_URL || 'http://localhost:4173/jetpack-forever
 function siteUrl(): Plugin {
   return {
     name: 'jf-site-url',
-    transformIndexHtml(html) {
-      return html.replaceAll('__SITE_URL__', SITE_URL).replaceAll('__BUILD_ID__', process.env.BUILD_ID || 'dev');
+    // 'pre': fill the addresses in before Vite looks at the page, so it leaves them alone
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        return html.replaceAll('__SITE_URL__', SITE_URL).replaceAll('__BUILD_ID__', process.env.BUILD_ID || 'dev');
+      },
     },
   };
 }
