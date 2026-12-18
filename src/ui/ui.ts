@@ -153,6 +153,7 @@ export class UI {
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE OR SWIPE TO START';
     $('hint-text').textContent = coarse ? 'SWIPE TO FLY' : 'ARROW KEYS OR WASD TO FLY';
+    $('share-tip').textContent = coarse ? 'Press and hold the picture to save it, or just screenshot it.' : '';
   }
 
   setFace(url: string): void {

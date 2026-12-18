@@ -52,7 +52,12 @@ export class Input {
     document.addEventListener('gesturechange', stop, opt);
     document.addEventListener('gestureend', stop, opt);
     document.addEventListener('dblclick', stop, opt);
-    document.addEventListener('contextmenu', stop);
+    document.addEventListener('contextmenu', (e) => {
+      // the one place a long press is useful: saving the score card picture, or copying its text
+      const t = e.target as HTMLElement | null;
+      if (t && (t.id === 'share-img' || t.id === 'share-text')) return;
+      e.preventDefault();
+    });
     document.addEventListener('touchmove', (e) => {
       // allow nothing to pan the document (text in the share dialog can still be selected with a long press)
       if (e.cancelable) e.preventDefault();
