@@ -318,8 +318,9 @@ export class Game {
     this.state = 'over';
     this.timeScale = 1;
     this.view.setScene('over');
-    this.view.headHidden = false;
-    this.ui.hideFaceZoom();
+    // his 3D head comes back only once the close-up has gone, so there is never a second face
+    this.view.headHidden = true;
+    this.ui.hideFaceZoom(() => { if (this.state === 'over') this.view.headHidden = false; });
     if (this.last) {
       this.ui.showOver(this.last, this.clock);
       if (this.last.beatAryan) this.audio.fanfare(true);

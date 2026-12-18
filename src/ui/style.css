@@ -279,7 +279,7 @@ html, body {
 }
 .badge.best { background: linear-gradient(180deg, #b6ffea, #3fe0b8); transform: rotate(-3deg); }
 .badge.beat { background: linear-gradient(180deg, #fff09a, var(--gold)); transform: rotate(2deg); }
-@keyframes badgeIn { from { opacity: 0; scale: 2.4; } to { opacity: 1; scale: 1; } }
+@keyframes badgeIn { from { opacity: 0; scale: 1.5; } to { opacity: 1; scale: 1; } }
 #over-score {
   font-size: clamp(54px, 18vw, 78px); line-height: 0.95; font-variant-numeric: tabular-nums; color: var(--gold);
   -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink);

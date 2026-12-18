@@ -427,22 +427,43 @@ export class UI {
           { transform: `translate(${dx}px,${dy}px) scale(0.12) rotate(-18deg)`, opacity: 0.9 },
           { transform: 'translate(0,0) scale(1.06) rotate(5deg)', opacity: 1, offset: 0.62 },
           { transform: 'translate(0,0) scale(0.98) rotate(3deg)', opacity: 1, offset: 0.8 },
-          { transform: 'translate(0,-8%) scale(1.5) rotate(-4deg)', opacity: 0 },
+          { transform: 'translate(0,0) scale(1) rotate(3deg)', opacity: 1 },
         ],
-        { duration: 760, easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)', fill: 'forwards' },
+        { duration: 700, easing: 'cubic-bezier(0.3, 0.1, 0.3, 1)', fill: 'forwards' },
+      );
+      // dim the scene behind him (his tumbling body has no head while the close-up is up)
+      this.faceZoomEl.animate(
+        [{ backgroundColor: 'rgba(27, 21, 48, 0)' }, { backgroundColor: 'rgba(27, 21, 48, 0.6)' }],
+        { duration: 420, fill: 'forwards' },
       );
     }
   }
-  hideFaceZoom(): void {
-    this.faceZoomEl.classList.add('hidden');
+  /** The close-up stays solid until the game-over card arrives, then gets out of its way fast. */
+  hideFaceZoom(done?: () => void): void {
+    const el = this.faceZoomEl;
+    const img = el.firstElementChild as HTMLElement;
+    if (el.classList.contains('hidden') || !img.animate) {
+      el.classList.add('hidden');
+      done?.();
+      return;
+    }
+    const a = img.animate(
+      [{ opacity: 1 }, { transform: 'translate(0,-6%) scale(0.55) rotate(-4deg)', opacity: 0 }],
+      { duration: 200, easing: 'ease-in', fill: 'forwards' },
+    );
+    el.animate([{ backgroundColor: 'rgba(27, 21, 48, 0.6)' }, { backgroundColor: 'rgba(27, 21, 48, 0)' }], { duration: 200, fill: 'forwards' });
+    a.onfinish = () => {
+      el.classList.add('hidden');
+      for (const x of [el, img]) for (const an of x.getAnimations()) an.cancel();
+      done?.();
+    };
   }
 
   showOver(d: OverData, now: number): void {
     this.hud.classList.add('hidden');
-    this.faceZoomEl.classList.add('hidden');
     this.danger(0);
     $('over-cause').textContent = d.reason === CAUGHT_STUMBLE
-      ? `You clipped ${A_OR_AN[d.kind] ?? 'something'}. Aryan caught up.`
+      ? (d.kind === 9 ? 'Lightning clipped you. Aryan caught up.' : `You clipped ${A_OR_AN[d.kind] ?? 'something'}. Aryan caught up.`)
       : CRASH_LINES[d.kind] ?? 'You hit something. Aryan caught up.';
     const badges = $('over-badges');
     badges.textContent = '';
