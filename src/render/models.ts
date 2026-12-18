@@ -332,7 +332,8 @@ export function buildChaser(mats: Mats, face: FaceArt): CharRig {
   body.add(armL, armR, legL, legR);
 
   // the cutout head: an oversized billboard that always faces the camera, anchored at the chin
-  const headMat = new THREE.SpriteMaterial({ map: face.texture, transparent: true, depthWrite: false, depthTest: false, fog: false });
+  // depth-tested (see View.placeHead: it sits just in front of his body along the line of sight)
+  const headMat = new THREE.SpriteMaterial({ map: face.texture, transparent: true, depthWrite: false, depthTest: true, fog: false });
   const head = new THREE.Sprite(headMat);
   head.center.set(0.5, face.chin);
   const headH = 1.22;

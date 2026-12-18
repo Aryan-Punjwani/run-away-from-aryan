@@ -1,6 +1,6 @@
 // The test pilot: plays whole runs through real touch swipes at human speed (slow reactions,
-// uneven timing, the odd misread) and reports the scores. Its best run is the "Aryan's best"
-// placeholder in src/config.ts until Aryan replaces it with his own.
+// uneven timing, the odd misread) and reports the scores. A difficulty check only: its scores are
+// never Aryan's (ARYAN_BEST in src/config.ts is his own real score, set by him).
 //   node tests/pilot.mjs [url] [runs] [profile]
 import { chromium, devices } from 'playwright';
 const url = process.argv[2] || 'http://localhost:5173/';

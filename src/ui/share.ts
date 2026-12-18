@@ -175,7 +175,7 @@ function drawPilot(g: CanvasRenderingContext2D, x: number, y: number, s: number,
   g.fillStyle = '#19c8e6'; roundRect(g, -45, -52, 90, 120, 22); g.fill();
   g.fillStyle = '#f5f7ff'; g.fillRect(-9, -52, 18, 120);
   // scarf
-  limb(g, [-30, -58, -110, -40, -168, -66], 22, '#ff3f7f');
+  limb(g, [-30, -58, -96, -36, -134, -50], 22, '#ff3f7f');
   // helmet
   g.fillStyle = INK; g.beginPath(); g.arc(0, -108, 68, 0, Math.PI * 2); g.fill();
   g.fillStyle = '#f5f7ff'; g.beginPath(); g.arc(0, -108, 58, 0, Math.PI * 2); g.fill();
@@ -264,8 +264,14 @@ export function drawCard(face: HTMLCanvasElement, d: CardData): HTMLCanvasElemen
   g.restore();
 
   // the chase
-  drawPilot(g, 846, 470, 0.92, 0.5);
+  drawPilot(g, 890, 482, 0.92, 0.5); // clear of the title's "N"
+  // his legs end behind the link bar, not below it
+  g.save();
+  g.beginPath();
+  g.rect(0, 0, W, H - 72);
+  g.clip();
   drawAryan(g, face, 300, 920, 0.86, 0.24);
+  g.restore();
 
   // score
   text(g, 'I SCORED', 760, 700, 52, '#ffffff', 12);

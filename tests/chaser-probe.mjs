@@ -16,6 +16,8 @@ const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(url + '?debug', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__jf && window.__jf.game.state === 'menu');
+// POSE='{"far":{...},"close":{...}}' tries another chase pose (see View.chPose)
+if (process.env.POSE) await page.evaluate((p) => { const v = window.__jf.game.view; const P = JSON.parse(p); const k = v.stage.portrait ? 'chPose' : 'chPoseWide'; v[k] = { far: { ...v[k].far, ...P.far }, close: { ...v[k].close, ...P.close } }; }, process.env.POSE);
 
 // 1. the opening: from the first frame of a run, is he on screen?
 const early = await page.evaluate(() => {

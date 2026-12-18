@@ -20,6 +20,7 @@ const _q = new THREE.Quaternion();
 const _s = new THREE.Vector3(1, 1, 1);
 const _e = new THREE.Euler();
 const _v = new THREE.Vector3();
+const _hc = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 function damp(cur: number, target: number, rate: number, dt: number): number {
@@ -125,6 +126,8 @@ export class View {
    * he follows; s: his size.
    */
   chPose = { far: { z: 4.4, x: 0.7, dy: 0.95, yk: 0.75, s: 0.68 }, close: { x: 1.3, dy: 1.05, yk: 0.9, s: 1 } };
+  /** Wide screens (laptops): you fly lower in the frame, so he sits higher and further to the side. */
+  chPoseWide = { far: { z: 4.4, x: 1.5, dy: 0.4, yk: 0.75, s: 0.62 }, close: { x: 2.0, dy: 0.7, yk: 0.9, s: 1 } };
   /** For tests: is Aryan drawn this frame. */
   chaserOnScreen = false;
   private menuGap = 0;
@@ -281,6 +284,7 @@ export class View {
     for (let i = 0; i < 60; i++) {
       this.updateChaser(0, 0.25);
       this.updateCamera(0.25, 0);
+      this.placeHead();
       cam.updateMatrixWorld();
     }
   }
@@ -514,6 +518,7 @@ export class View {
     this.updatePlayer(dt, rdt, speedK);
     this.updateChaser(dt, rdt);
     this.updateCamera(rdt, speedK);
+    this.placeHead();
     this.updateSight(rdt, playing);
 
     // ---- effects
@@ -623,6 +628,33 @@ export class View {
     }
   }
 
+  /**
+   * Aryan's cutout face is depth-tested like everything else, so a building or billboard between him and the
+   * camera hides all of him (not just his body, leaving a floating face). His own hood and jetpack are between
+   * the face's anchor and the camera, though, so the face slides toward the camera along the line of sight and
+   * shrinks to match: exactly the same place and size on screen, but in front of his own body.
+   */
+  private placeHead(): void {
+    const head = this.chaser.head;
+    if (!head || !this.chaser.root.visible) return;
+    const cam = this.stage.camera;
+    cam.updateMatrixWorld();
+    head.position.set(0, 0.36, 0.02);
+    this.chaser.root.updateMatrixWorld(true);
+    head.getWorldPosition(_v);
+    cam.getWorldPosition(_hc);
+    const d = _v.distanceTo(_hc);
+    if (d < 1e-3) return;
+    const pull = Math.min(0.45, d * 0.5);
+    _v.lerp(_hc, pull / d);
+    head.parent!.worldToLocal(_v);
+    head.position.copy(_v);
+    const k = (d - pull) / d;
+    head.scale.x *= k;
+    head.scale.y *= k;
+    head.updateMatrixWorld();
+  }
+
   private updateChaser(dt: number, rdt: number): void {
     const w = this.world;
     const r = this.chaser;
@@ -656,19 +688,27 @@ export class View {
       if (w.px > 0.6) this.cSide = -1;
       else if (w.px < -0.6) this.cSide = 1;
       const c = Math.max(0, Math.min(1, (CFG.CHASER_FAR - w.chaserGap) / (CFG.CHASER_FAR - CFG.CHASER_CLOSE)));
-      const F = this.chPose.far, C = this.chPose.close;
+      const P = this.stage.portrait ? this.chPose : this.chPoseWide;
+      const F = P.far, C = P.close;
       tx = w.px + this.cSide * (F.x + (C.x - F.x) * c);
       ty = (w.py * F.yk - F.dy) * (1 - c) + (w.py * C.yk - C.dy) * c;
       tz = F.z + (CFG.CHASER_CLOSE - F.z) * c;
       sc = F.s + (C.s - F.s) * c;
       follow = 3 + 3.5 * c;
+      // the first moments of a run: swoop from the big start-screen pose to the chase pose quickly,
+      // so he never hangs over you and the lane while the camera settles
+      if (this.sceneT < 0.7) follow = Math.max(follow, 13);
     }
-    this.cScale = damp(this.cScale, sc, 5, rdt);
+    const settling = s === 'play' && this.sceneT < 0.7;
+    this.cScale = damp(this.cScale, sc, settling ? 13 : 5, rdt);
     r.root.scale.setScalar(this.cScale);
     if (follow > 0) {
       this.cX = damp(this.cX, tx, follow, rdt);
       this.cY = damp(this.cY, ty, follow, rdt);
       this.cZ = damp(this.cZ, tz, s === 'play' ? 12 : 4, rdt);
+      // he may lag behind you when you climb (he stays lower, out of the way), but never when you dive:
+      // a slow follow there would put him in front of you
+      if (s === 'play') this.cY = Math.min(this.cY, ty + 0.1);
     }
 
     const bob = Math.sin(t * 3.1) * 0.07;

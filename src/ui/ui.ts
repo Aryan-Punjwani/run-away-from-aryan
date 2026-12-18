@@ -155,7 +155,7 @@ export class UI {
     // and tablet), or there are touch points and no mouse/trackpad. A touchscreen laptop keeps the key hints.
     const mq = (q: string): boolean => !!window.matchMedia && window.matchMedia(q).matches;
     const coarse = mq('(pointer: coarse)') || ((navigator.maxTouchPoints || 0) > 0 && !mq('(pointer: fine)'));
-    $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE OR SWIPE TO START';
+    $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE TO START';
     $('hint-text').textContent = coarse ? 'SWIPE TO FLY' : 'ARROW KEYS OR WASD TO FLY';
     $('share-tip').textContent = coarse ? 'Press and hold the picture to save it, or just screenshot it.' : '';
   }
@@ -339,6 +339,14 @@ export class UI {
     if (half * 2 >= W) x = W / 2;
     else if (x < half) x = half;
     else if (x > W - half) x = W - half;
+    // ...and below a big announcement that is showing ("ARYAN IS RIGHT BEHIND YOU!"), not printed over it
+    if (cls !== 'coin') {
+      for (const b of this.bans) {
+        if (!b.getAnimations || b.getAnimations().length === 0) continue;
+        const r = b.getBoundingClientRect();
+        if (r.height > 0) y = Math.max(y, r.bottom + 64);
+      }
+    }
     const tx = Math.round(x), ty = Math.round(y);
     const rot = (Math.random() - 0.5) * 14;
     if (el.animate) {
@@ -478,7 +486,21 @@ export class UI {
   shareFallback(imgUrl: string, text: string, onCopy: () => void): void {
     ($('share-img') as HTMLImageElement).src = imgUrl;
     ($('btn-download') as HTMLAnchorElement).href = imgUrl;
-    $('share-text').textContent = text;
+    // the link may wrap only after "github.io/", never at its hyphens ("aryan-/punjwani…from-/aryan/")
+    const st = $('share-text');
+    st.textContent = '';
+    for (const part of text.split(/(https?:\/\/\S+)/)) {
+      if (!/^https?:\/\//.test(part)) { st.append(part); continue; }
+      const cut = part.indexOf('/', part.indexOf('//') + 2) + 1;
+      for (const [i, seg] of [part.slice(0, cut), part.slice(cut)].entries()) {
+        if (!seg) continue;
+        if (i) st.append(document.createElement('wbr'));
+        const sp = document.createElement('span');
+        sp.className = 'nobr';
+        sp.textContent = seg;
+        st.append(sp);
+      }
+    }
     const copy = $('btn-copy');
     copy.onclick = (e) => {
       e.preventDefault();
