@@ -38,14 +38,17 @@
 - [x] `node tests/perf.mjs` — frame pacing, hitches, adaptive quality
 - [x] `node tests/pilot.mjs` — human-speed test pilot (sets the "Aryan's best" placeholder)
 - [x] `node tests/sizes.mjs` — screenshots of every screen at 6 screen sizes
-- [x] `node tests/capture.mjs` — records the reel clips
+- [x] `node tests/webkit.mjs` — smoke test in the Safari engine (loads, start screen, a run, game over, share card)
+- [x] `node tests/capture.mjs` — records the reel clips (`--dry` rehearses the six clips and prints what happens)
+- [x] Clean-clone build: `npm ci` → fairness check → build works from a fresh checkout, exactly as the Pages workflow runs it
 
 ### Publishing
 - [x] Pages workflow, one-command deploy script, README
 - [ ] GitHub login with the personal account → repo → live link → live verification → clips of the live game
 
 ## Known issues
-- Not tested on a real iPhone, only in emulated phone browsers (Chromium). Frame rate numbers come from a laptop.
+- Not tested on a real iPhone: only Chromium's phone emulation plus a smoke test in the Safari engine (WebKit).
+  Frame rate numbers come from a laptop.
 - Difficulty was tuned with bots and reasoning, not human hands. The knobs are all in `src/config.ts`.
 - The clips have no sound (they are frame-stepped screenshots).
 - iPhone's silent switch mutes the game (that is how web audio works on iOS).
@@ -72,5 +75,8 @@
 - Emoji font is loaded on the start screen (it caused a ~250 ms hitch the first time "🏆" appeared mid-run).
 - Adaptive quality only keeps a resolution drop that actually bought frames, so iPhone Low Power Mode (30 fps cap)
   does not make the game blurry.
+- Score pop-ups ("CLOSE ×4! +160") are kept fully on screen when you are in an outside lane.
+- Reel clips: all six rehearsed and recorded once from the local production build and reviewed frame by frame
+  (the stumble clip now picks an obstacle with a real way out, so it is a clip, not a crash).
 - "Aryan's best" = 36,721: the best of 12 runs by the human-speed test pilot (a 97 s, 4.6 km run; its median
   was 6,311). Aryan should replace it with his own best in `src/config.ts`.
