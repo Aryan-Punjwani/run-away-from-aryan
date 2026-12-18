@@ -324,6 +324,10 @@ export class UI {
 
   /** Small floating text at a screen position (e.g. "CLOSE! +50"). */
   pop(text: string, cls: string, x: number, y: number): void {
+    // one close-call label at a time: two near misses a frame apart would print on top of each other
+    if (cls === 'near') {
+      for (const p of this.pops) if (p.classList.contains('near') && p.getAnimations) for (const a of p.getAnimations()) a.cancel();
+    }
     const el = this.pops[this.popIdx];
     this.popIdx = (this.popIdx + 1) % this.pops.length;
     el.className = 'pop ' + cls;
