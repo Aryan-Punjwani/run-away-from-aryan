@@ -46,6 +46,14 @@
 - [x] Pages workflow, one-command deploy script, README
 - [ ] GitHub login with the personal account → repo → live link → live verification → clips of the live game
 
+## Next (in this order)
+1. GitHub login with the personal account (the only step that needs Aryan). Check `gh auth status` before anything else.
+2. Set this repo's commit identity to the account's GitHub noreply address and rewrite the existing commits to it.
+3. Put the live link in README (`__LIVE_URL__`), create the public repo, turn on Pages (workflow build), push.
+4. Wait for the workflow, then verify the LIVE site: `node tests/play.mjs <live url> shots/live`, meta tags, link preview image.
+5. Record the six clips from the live site: `node tests/capture.mjs <live url> <clips folder>`.
+6. Final report.
+
 ## Known issues
 - Not tested on a real iPhone: only Chromium's phone emulation plus a smoke test in the Safari engine (WebKit).
   Frame rate numbers come from a laptop.
