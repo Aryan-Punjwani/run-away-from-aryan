@@ -147,7 +147,7 @@ html, body {
   position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 24px; letter-spacing: 0.04em; opacity: 0; will-change: transform, opacity;
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink);
 }
-.pop.near { color: var(--cyan); font-size: 30px; }
+.pop.near { color: var(--cyan); font-size: clamp(22px, 7.4vw, 30px); }
 .pop.coin { color: var(--gold); font-size: 20px; }
 .pop.smash { color: var(--orange); }
 .pop.bad { color: #ff7a88; font-size: 28px; }

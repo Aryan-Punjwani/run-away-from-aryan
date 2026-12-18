@@ -12,7 +12,8 @@ import { chromium, devices } from 'playwright';
 
 const url = (process.argv[2] || 'http://localhost:5173/').replace(/\/?$/, '/');
 const outDir = process.argv[3] || 'shots/clips';
-const only = process.argv.slice(4);
+const DRY = process.argv.includes('--dry'); // rehearse: run the choreography and print what happens, record nothing
+const only = process.argv.slice(4).filter((a) => !a.startsWith('--'));
 fs.mkdirSync(outDir, { recursive: true });
 
 const FPS = 60;
@@ -60,6 +61,8 @@ async function newPage() {
       return best;
     };
     window.__secondsTo = (o) => (o.d - o.hz - 0.4 - g.world.dist) / g.world.speed;
+    /** For the staged clips: no shield or boost in play, and none to pick up. */
+    window.__noPower = () => { const w = g.world; w.shield = false; w.boostT = 0; for (const p of w.picks) p.x = 99; };
     window.__goTo = (lane, row) => {
       const w = g.world;
       for (let k = 0; k < 6 && (w.lane !== lane || w.row !== row); k++) {
@@ -71,8 +74,19 @@ async function newPage() {
   return page;
 }
 
+/** What the rehearsal prints: one line whenever something worth seeing changes. */
+const STATE = () => { const g = window.__jf.game, w = g.world; return `${g.state} stumbles=${w.stumbleCount} close=${w.chaserClose} near=${w.nearCount} smashed=${w.smashCount} boost=${w.boostT > 0} shield=${w.shield} beat=${w.beatAryan}`; };
+
 /** Record `seconds` of game time; `each(frame)` runs in the page before every frame. */
 async function record(page, name, seconds, each) {
+  if (DRY) {
+    let last = '';
+    for (let f = 0; f < Math.round(seconds * FPS); f++) {
+      const st = await page.evaluate(([fn, f, state]) => { if (fn) (0, eval)(`(${fn})`)(f); window.__step(1); return (0, eval)(`(${state})`)(); }, [each ? each.toString() : '', f, STATE.toString()]);
+      if (st !== last) { console.log(`  ${name} @${(f / FPS).toFixed(2)}s  ${st}`); last = st; }
+    }
+    return null;
+  }
   const file = path.join(outDir, `${name}.mp4`);
   // JPEG frames in (full-range), standard HD video out (BT.709, limited range) so every editor and phone shows the same colours
   const ff = spawn('ffmpeg', [
@@ -121,7 +135,7 @@ const CLIPS = {
       const j = window.__jf, g = j.game;
       j.seed(777001); g.setMode('endless'); g.startRun();
       j.bot({ react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(1250);
+      window.__skipTo(1340);
       j.bot({ react: 0.16, stepT: 0.14 }, 'touch', 0.07);
       window.__step(2);
     });
@@ -157,34 +171,41 @@ const CLIPS = {
       const j = window.__jf, g = j.game;
       j.seed(5150); g.setMode('endless'); g.startRun();
       j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(1020);
+      window.__skipTo(1160);
       window.__stage = 0;
       window.__step(2);
     });
     await record(page, '05_stumble_aryan_close', 10, (f) => {
       const j = window.__jf, g = j.game, w = g.world;
-      if (window.__stage === 0 && f > 70) {
-        // pick the next solid obstacle, sit in front of it...
+      window.__noPower();
+      if (window.__stage === 0 && f > 40) {
+        // pick the next solid, stationary obstacle that has a way out beside it, and sit in front of it...
         const o = window.__next();
-        if (o && !o.soft && o.kind !== 9 && window.__secondsTo(o) > 0.7 && window.__secondsTo(o) < 1.3) {
-          j.bot(null);
-          let cell = -1;
-          for (let c = 0; c < 9; c++) if (o.mask & (1 << c)) { cell = c; break; }
-          window.__goTo(cell % 3, (cell / 3) | 0);
-          window.__ob = o;
-          window.__stage = 1;
+        if (o && !o.soft && o.kind <= 3 && window.__secondsTo(o) > 0.7 && window.__secondsTo(o) < 1.3) {
+          let rowMask = 0;
+          for (const x of w.obs) if (Math.abs(x.d - o.d) < 8) rowMask |= x.mask;
+          let pick = null;
+          for (let c = 0; c < 9 && !pick; c++) {
+            if (!(o.mask & (1 << c))) continue;
+            const lane = c % 3, row = (c / 3) | 0;
+            for (const [dl, dr] of [[-1, 0], [1, 0], [0, 1], [0, -1]]) {
+              const l2 = lane + dl, r2 = row + dr;
+              if (l2 < 0 || l2 > 2 || r2 < 0 || r2 > 2) continue;
+              if (!(rowMask & (1 << (r2 * 3 + l2)))) { pick = [c, r2 * 3 + l2]; break; }
+            }
+          }
+          if (pick) {
+            j.bot(null);
+            window.__goTo(pick[0] % 3, (pick[0] / 3) | 0);
+            window.__ob = o;
+            window.__to = pick[1];
+            window.__stage = 1;
+          }
         }
       } else if (window.__stage === 1) {
         // ...and pull out a hair too late: the edge clips you
-        const o = window.__ob;
-        if (window.__secondsTo(o) < 0.035) {
-          let to = -1;
-          for (const c of [w.row * 3 + w.lane - 1, w.row * 3 + w.lane + 1, (w.row + 1) * 3 + w.lane, (w.row - 1) * 3 + w.lane]) {
-            if (c < 0 || c > 8) continue;
-            if (Math.abs((c % 3) - w.lane) + Math.abs(((c / 3) | 0) - w.row) !== 1) continue;
-            if (!(o.mask & (1 << c))) { to = c; break; }
-          }
-          if (to >= 0) window.__goTo(to % 3, (to / 3) | 0);
+        if (window.__secondsTo(window.__ob) < 0.03) {
+          window.__goTo(window.__to % 3, (window.__to / 3) | 0);
           window.__stage = 2;
           window.__at = f;
         }
@@ -208,6 +229,7 @@ const CLIPS = {
     });
     await record(page, '06_caught_game_over', 9, (f) => {
       const j = window.__jf, g = j.game, w = g.world;
+      if (g.state === 'playing') window.__noPower();
       if (window.__stage === 0 && f > 80) {
         const o = window.__next();
         if (o && !o.soft && (o.kind === 0 || o.kind === 3 || o.kind === 7) && window.__secondsTo(o) > 0.5 && window.__secondsTo(o) < 1.1) {

@@ -321,6 +321,13 @@ export class UI {
     this.popIdx = (this.popIdx + 1) % this.pops.length;
     el.className = 'pop ' + cls;
     el.textContent = text;
+    // keep the whole label on screen: estimate its half-width from the text (no layout read needed)
+    const W = window.innerWidth;
+    const font = cls === 'near' ? Math.min(30, Math.max(22, W * 0.074)) : cls === 'coin' ? 20 : cls === 'bad' ? 28 : 24;
+    const half = text.length * font * 0.39 + 8; // measured: ≤ 0.66 em per character, × 1.18 at the peak of the pop
+    if (half * 2 >= W) x = W / 2;
+    else if (x < half) x = half;
+    else if (x > W - half) x = W - half;
     const tx = Math.round(x), ty = Math.round(y);
     const rot = (Math.random() - 0.5) * 14;
     if (el.animate) {
