@@ -6,7 +6,7 @@ An endless jetpack runner you play in your browser. You never touch the ground: 
 dodge cranes, drones, helicopters, blimps and lightning, grab coins, and stay ahead of Aryan, who is chasing you on
 his own jetpack. If he catches you, it's over.
 
-**▶ Play: __LIVE_URL__**
+**▶ Play: https://aryan-punjwani.github.io/jetpack-forever/**
 
 Made with AI by [@thearyanpunj](https://instagram.com/thearyanpunj). Follow for the next game.
 
