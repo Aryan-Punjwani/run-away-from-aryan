@@ -25,7 +25,7 @@ export function torontoDateKey(now: Date = new Date()): string {
 }
 
 export function dailySeed(dateKey: string = torontoDateKey()): number {
-  return hashString('jetpack-forever-daily:' + dateKey);
+  return hashString('run-away-from-aryan-daily:' + dateKey);
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

@@ -1,6 +1,7 @@
 // Everything is stored on the player's device only. No network, no accounts.
 
-const KEY = 'jetpack-forever:v1';
+const KEY = 'run-away-from-aryan:v1';
+const OLD_KEY = 'jetpack-forever:v1'; // the game's working title: carry old saves over once
 
 export interface SaveData {
   bestEndless: number;
@@ -30,7 +31,14 @@ export function loadSave(): SaveData {
   if (cache) return cache;
   let data: SaveData = { ...DEFAULTS };
   try {
-    const raw = localStorage.getItem(KEY);
+    let raw = localStorage.getItem(KEY);
+    if (!raw) {
+      raw = localStorage.getItem(OLD_KEY);
+      if (raw) {
+        localStorage.setItem(KEY, raw);
+        localStorage.removeItem(OLD_KEY);
+      }
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       if (parsed && typeof parsed === 'object') data = { ...DEFAULTS, ...parsed };

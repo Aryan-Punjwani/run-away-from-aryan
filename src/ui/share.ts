@@ -18,7 +18,7 @@ const W = 1080, H = 1350;
 const INK = '#1b1530';
 const FONT = 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
-/** The public address of the game (no query string), e.g. https://name.github.io/jetpack-forever/ */
+/** The public address of the game (no query string), e.g. https://name.github.io/run-away-from-aryan/ */
 export function gameUrl(): string {
   try {
     const { protocol, host, pathname } = window.location;
@@ -34,7 +34,7 @@ export function gameUrl(): string {
 }
 
 export function shareText(score: number): string {
-  return `I flew ${fmt(score)} in Jetpack Forever 🚀 Can you escape Aryan? ${gameUrl()}`;
+  return `I scored ${fmt(score)} in Run Away From Aryan 🚀 Can you escape? ${gameUrl()}`;
 }
 
 function text(
@@ -256,10 +256,11 @@ export function drawCard(face: HTMLCanvasElement, d: CardData): HTMLCanvasElemen
 
   // title
   g.save();
-  g.translate(W / 2, 170);
+  g.translate(W / 2 - 60, 150);
   g.rotate(-0.055);
-  text(g, 'JETPACK', -40, 0, 150, '#ffffff', 26, true);
-  text(g, 'FOREVER', 40, 132, 150, '#ffd23f', 26, true);
+  text(g, 'RUN AWAY', -10, 0, 128, '#ffffff', 24, true);
+  text(g, 'FROM', -10, 82, 64, '#ffffff', 14, true);
+  text(g, 'ARYAN', 20, 212, 150, '#ffd23f', 26, true);
   g.restore();
 
   // the chase
@@ -267,7 +268,7 @@ export function drawCard(face: HTMLCanvasElement, d: CardData): HTMLCanvasElemen
   drawAryan(g, face, 300, 920, 0.86, 0.24);
 
   // score
-  text(g, 'I FLEW', 760, 700, 52, '#ffffff', 12);
+  text(g, 'I SCORED', 760, 700, 52, '#ffffff', 12);
   text(g, fmt(d.score), 760, 846, 168, '#ffd23f', 28, false, 560);
   // mode pill
   const modeText = d.mode === 'daily' ? `DAILY COURSE · ${prettyDate(d.dateKey, true).toUpperCase()}` : 'ENDLESS MODE';
@@ -391,8 +392,8 @@ export class Sharer {
     const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
     try {
       if (typeof File !== 'undefined' && nav.share && nav.canShare) {
-        const file = new File([blob], 'jetpack-forever-score.png', { type: 'image/png' });
-        const payload: ShareData = { files: [file], text: this.text(), title: 'Jetpack Forever' };
+        const file = new File([blob], 'run-away-from-aryan-score.png', { type: 'image/png' });
+        const payload: ShareData = { files: [file], text: this.text(), title: 'Run Away From Aryan' };
         if (nav.canShare(payload)) {
           await nav.share(payload);
           return 'shared';

@@ -8,7 +8,7 @@
 // A row that would break this is pushed further away until it holds (K = 4 reaches any cell), so an
 // impossible wall or a dead end can never be emitted.
 
-import { CFG, LANE_X, ROW_Y, beatAt, difficultyAt, speedAt } from '../config';
+import { CFG, LANE_X, ROW_Y, beatAt, difficultyAt, speedAt, warmAt } from '../config';
 import { Rng } from '../core/rng';
 import { PATTERNS, PB, PatternDef, ObSpec } from './patterns';
 import {
@@ -55,6 +55,9 @@ export function validateRows(rows: readonly RowInfo[]): FairnessIssue[] {
 
 const WEIGHT_BY_STEPS = [2.2, 3.2, 1.6, 0.5, 0.25];
 
+/** The only patterns used during the warm-up: single rows, at most two static obstacles. */
+const WARM_PATTERNS = ['tower', 'twoTowers', 'billboard', 'masts', 'birds'];
+
 export class Course {
   readonly seed: number;
   private rng: Rng;
@@ -80,6 +83,8 @@ export class Course {
   private sinceBreather = 0;
   private nextPowerD: number;
   private recent: string[] = [];
+  /** The patterns used in the first kilometre and where they start (for the warm-up check). */
+  opening: { name: string; d: number }[] = [];
   private pickToggle: number;
   generatedTo = 0;
   rowCount = 0;
@@ -159,11 +164,12 @@ export class Course {
       this.breather(diff);
       this.sinceBreather = 0;
     } else {
-      const p = this.choosePattern(diff);
+      const warm = start < CFG.WARM_D;
+      const p = this.choosePattern(diff, warm);
       this.pb.reset(this.rng.chance(0.5));
       p.build(this.pb, this.rng, diff);
-      // spacing between patterns loosens a little at low difficulty
-      const lead = diff < 0.35 ? this.rng.range(1.0, 1.35) : this.rng.range(1.0, 1.15);
+      // spacing between patterns loosens a little at low difficulty, and a lot during the warm-up
+      const lead = warm ? this.rng.range(1.2, 1.45) : diff < 0.35 ? this.rng.range(1.0, 1.35) : this.rng.range(1.0, 1.15);
       for (let i = 0; i < this.pb.rows.length; i++) {
         const rs = this.pb.rows[i];
         this.emitRow(rs.obs, i === 0 ? Math.max(rs.beats, lead) : rs.beats);
@@ -177,28 +183,31 @@ export class Course {
   static debugOnly: string[] | null = null;
   private debugIdx = 0;
 
-  private choosePattern(diff: number): PatternDef {
+  private choosePattern(diff: number, warm = false): PatternDef {
     const only = Course.debugOnly;
     if (only && only.length) {
       const name = only[this.debugIdx++ % only.length];
       for (const p of PATTERNS) if (p.name === name) return p;
     }
+    // warm-up: one obstacle row at a time, nothing staggered or moving fast (no combos)
+    const ok = (p: PatternDef): boolean => (warm ? WARM_PATTERNS.indexOf(p.name) >= 0 : diff >= p.lo && diff <= p.hi);
     let total = 0;
     for (const p of PATTERNS) {
-      if (diff < p.lo || diff > p.hi) continue;
+      if (!ok(p)) continue;
       if (this.recent.indexOf(p.name) >= 0) continue;
       total += p.w;
     }
     let pick = this.rng.next() * total;
     let chosen: PatternDef | null = null;
     for (const p of PATTERNS) {
-      if (diff < p.lo || diff > p.hi) continue;
+      if (!ok(p)) continue;
       if (this.recent.indexOf(p.name) >= 0) continue;
       chosen = p;
       pick -= p.w;
       if (pick <= 0) break;
     }
     if (!chosen) chosen = PATTERNS[0];
+    if (this.last.back < 1000) this.opening.push({ name: chosen.name, d: this.last.back });
     this.recent.push(chosen.name);
     if (this.recent.length > 3) this.recent.shift();
     return chosen;
@@ -221,8 +230,8 @@ export class Course {
     }
     const diff = difficultyAt(prev.back);
     const need = stepsNeeded(prev.mask, mask);
-    // wanted gap, from the pattern rhythm
-    let gap = beats * beatAt(prev.back) * speedAt(prev.back);
+    // wanted gap, from the pattern rhythm (stretched during the warm-up)
+    let gap = beats * beatAt(prev.back) * speedAt(prev.back) * (1 + 0.35 * warmAt(prev.back));
     // required gap, from the fairness model (with 4% slack so the validator never sits on the edge)
     const tNeed = (need === 0 ? 0.3 : CFG.REACT_T + need * CFG.STEP_T) * 1.04 + 0.01;
     for (let it = 0; it < 4; it++) {

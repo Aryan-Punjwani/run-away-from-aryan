@@ -140,11 +140,14 @@ await load(P);
 
 head('Start screen (iPhone 390x844)');
 {
-  check('page title is "Jetpack Forever"', (await P.title()) === 'Jetpack Forever');
+  check('page title is "Run Away From Aryan"', (await P.title()) === 'Run Away From Aryan');
   check('menu is showing', await visible(P, '#menu'));
-  check('title text', (await text(P, '#title')).replace(/\s+/g, ' ').startsWith('JETPACK FOREVER'));
+  check('title text', (await text(P, '#title')).replace(/\s+/g, ' ').startsWith('RUN AWAY FROM ARYAN'));
   const ab = await text(P, '#aryan-best');
-  check("shows Aryan's best", /^[\d,]+$/.test(ab) && ab !== '0', ab);
+  const note = await P.evaluate(() => { const e = document.querySelector('#aryan-note'); return e && !e.classList.contains('hidden') && e.offsetParent !== null ? e.textContent : ''; });
+  check(`no real score from Aryan yet: "—" and "Aryan hasn't played yet"`, ab === '—' && note === "Aryan hasn't played yet", `${ab} / ${note}`);
+  const face = await P.evaluate(() => { const L = window.__jf.layout(); return { ok: L.head.y0 >= L.title.y1 - 2 && L.head.y1 <= L.bests.y0 + 2 && L.head.x0 >= 0 && L.head.x1 <= L.W, head: L.head, title: L.title.y1, bests: L.bests.y0 }; });
+  check("Aryan's face is fully visible between the title and the score boxes", face.ok, `face ${face.head.y0}..${face.head.y1}, title ends ${face.title}, boxes start ${face.bests}`);
   check('shows your best', (await text(P, '#your-best')) === '0');
   check('mode buttons', (await visible(P, '#mode-daily')) && (await visible(P, '#mode-endless')));
   check('"swipe to start" prompt', /SWIPE TO START/i.test(await text(P, '#start-text')), await text(P, '#start-text'));
@@ -166,7 +169,8 @@ head('Start screen (iPhone 390x844)');
       icon: document.querySelector('link[rel="apple-touch-icon"]')?.href || '',
     };
   });
-  check('link preview title + description', meta.ogt === 'Jetpack Forever' && meta.ogd === 'The jetpack never runs out. Can you escape Aryan?');
+  check('link preview title + description', meta.ogt === 'Run Away From Aryan' && meta.ogd === 'Run Away From Aryan: an endless jetpack chase in your browser. Can you escape?', meta.ogt);
+  check('link preview points at this address', meta.ogu === url && meta.ogi === url + 'og-image.jpg', meta.ogu);
   check('link preview image is an absolute URL', /^https?:\/\/.+\/og-image\.jpg$/.test(meta.ogi) && meta.twi === meta.ogi, meta.ogi);
   check('twitter card = summary_large_image', meta.tw === 'summary_large_image');
   check('viewport blocks zoom and covers the notch', /user-scalable=no/.test(meta.vp) && /viewport-fit=cover/.test(meta.vp));
@@ -188,6 +192,16 @@ head('Touch controls');
   check('swipe starts the game', (await state(P)) === 'playing');
   check('HUD is showing', (await visible(P, '#hud')) && (await visible(P, '#score')) && (await visible(P, '#meter')));
   check('first-run hint is showing', await visible(P, '#hint'));
+  check('touch device: the hint says "SWIPE TO FLY"', (await text(P, '#hint-text')) === 'SWIPE TO FLY', await text(P, '#hint-text'));
+  // Aryan is on screen, chasing, from the start of the run
+  const chase = await P.evaluate(() => {
+    const j = window.__jf; const was = j.game.manual; j.manual(true);
+    const seen = [];
+    for (let f = 1; f <= 120; f++) { j.tick(1 / 60); if (f % 20 === 0) { const L = j.layout(); const h = L.head; seen.push(L.chaserVisible && h.y0 >= 0 && h.y1 <= L.H && h.x0 >= 0 && h.x1 <= L.W); } }
+    j.manual(was);
+    return seen;
+  });
+  check('Aryan is fully on screen behind you within the first 2 seconds of the run', chase.every(Boolean), chase.join(','));
   await P.evaluate(() => window.__jf.manual(true));
   // the opening swipe only starts the run: you begin in the middle
   check('you start in the centre', eq(await cell(P), [1, 1]));
@@ -433,12 +447,12 @@ let firstScore = 0;
       coins: q('#st-coins'), dist: q('#st-dist'), best: q('#st-best'), real: g.last.score,
       again: !!document.querySelector('#btn-again'), share: !!document.querySelector('#btn-share'),
       credit: document.querySelector('#credit-over').href, creditTarget: document.querySelector('#credit-over').target,
-      saved: JSON.parse(localStorage.getItem('jetpack-forever:v1') || '{}'),
+      saved: JSON.parse(localStorage.getItem('run-away-from-aryan:v1') || '{}'),
     };
   });
   firstScore = o.real;
   check('game over screen says "ARYAN CAUGHT YOU 😤"', o.state === 'over' && o.title === 'ARYAN CAUGHT YOU 😤', o.title);
-  check('it says what caught you', o.cause.length > 5, o.cause);
+  check('it says what caught you: "You hit … Aryan caught up."', /^You (hit|clipped|got hit by) .+\. Aryan caught up\.$/.test(o.cause), o.cause);
   check('score, coins, distance shown', Number(o.score.replace(/,/g, '')) === o.real && o.real > 0 && Number(o.dist.replace(/,/g, '')) > 100, `${o.score} pts, ${o.dist} m`);
   check('"NEW BEST!" on a first run', o.badges.includes('NEW BEST!'), o.badges.join(' | '));
   check('Play again + Share buttons', o.again && o.share && (await visible(P, '#btn-again')) && (await visible(P, '#btn-share')));
@@ -490,7 +504,7 @@ head('Saved after a refresh');
 head('Mute button');
 {
   await P.locator('#btn-mute').tap();
-  const m1 = await P.evaluate(() => ({ muted: window.__jf.game.audio.muted, saved: JSON.parse(localStorage.getItem('jetpack-forever:v1')).muted }));
+  const m1 = await P.evaluate(() => ({ muted: window.__jf.game.audio.muted, saved: JSON.parse(localStorage.getItem('run-away-from-aryan:v1')).muted }));
   check('tapping the speaker mutes and saves it', m1.muted && m1.saved);
   await P.locator('#btn-mute').tap();
   const m2 = await P.evaluate(() => ({ muted: window.__jf.game.audio.muted, ctx: window.__jf.game.audio.ready }));
@@ -570,22 +584,28 @@ head("Aryan's best");
 {
   const r = await P.evaluate(() => {
     const T = window.T, j = window.__jf, g = j.game, w = g.world;
+    // the feature for when Aryan sets a real score (config: ARYAN_BEST); 0 = not set, so set one here
+    const noGateWhenUnset = w.aryanBest === 0 && w.gateD < 0;
     T.begin('endless', 2024);
     w.aryanBest = 700;
+    g.ui.aryanBest = 700;
+    g.ui.lastTarget = -1;
     j.bot({}, false);
     T.until((w) => w.gateD > 0, 4000);
     const gateAhead = w.gateD - w.dist;
     const target0 = document.querySelector('#target').textContent;
     T.until((w) => w.beatAryan, 4000);
     T.ticks(3);
-    const out = { gateAhead, target0, beat: w.beatAryan, score: w.score, banners: window.__log.banners.slice(), targetDone: document.querySelector('#target').classList.contains('done') };
+    const out = { noGateWhenUnset, gateAhead, target0, beat: w.beatAryan, score: w.score, banners: window.__log.banners.slice(), targetDone: document.querySelector('#target').classList.contains('done') };
     j.bot(null);
     T.until(() => false, 6000);
     T.finishCaught();
     out.state = g.state;
     out.badges = [...document.querySelectorAll('#over-badges .badge')].map((b) => b.textContent.trim());
+    g.ui.aryanBest = 0;
     return out;
   });
+  check('no score set: no banner in the sky and no "YOU BEAT ARYAN"', r.noGateWhenUnset);
   check('his score is shown as a target in the HUD', /ARYAN/i.test(r.target0), r.target0);
   check('a banner appears in the sky where you pass his score', r.gateAhead > 40 && r.banners.some((b) => /ARYAN'S BEST AHEAD/.test(b)), `${r.gateAhead.toFixed(0)} m ahead`);
   check('"YOU BEAT ARYAN 🏆" celebration mid-run', r.beat && r.score >= 700 && r.banners.includes('YOU BEAT ARYAN 🏆') && r.targetDone);
@@ -704,7 +724,7 @@ head('Share your score');
   await P.waitForFunction(() => window.__shared !== null, null, { timeout: 5000 }).catch(() => {});
   const shared = await P.evaluate(() => window.__shared);
   const link = url; // the game's own address, without ?debug
-  const wantText = `I flew ${score.toLocaleString('en-US')} in Jetpack Forever 🚀 Can you escape Aryan? ${link}`;
+  const wantText = `I scored ${score.toLocaleString('en-US')} in Run Away From Aryan 🚀 Can you escape? ${link}`;
   check('share sheet gets the score card as an image file', !!shared && shared.files.length === 1 && shared.files[0].type === 'image/png' && shared.files[0].size > 40000, shared ? `${(shared.files[0].size / 1024).toFixed(0)} KB ${shared.files[0].name}` : 'no share call');
   check('share text has the score and the game link', !!shared && shared.text === wantText, shared ? shared.text : '');
   check('no fallback dialog when the share sheet works', !(await visible(P, '#share')));
@@ -796,6 +816,7 @@ await load(D);
 head('Desktop (1366x768, keyboard)');
 {
   check('start prompt mentions the keyboard', /SPACE/i.test(await text(D, '#start-text')), await text(D, '#start-text'));
+  check('desktop: the hint mentions the keys', /ARROW KEYS/.test(await text(D, '#hint-text')), await text(D, '#hint-text'));
   await D.screenshot({ path: `${outDir}/desktop-menu.png` });
   await D.keyboard.press('Space');
   check('Space starts the game', (await state(D)) === 'playing');
@@ -852,7 +873,7 @@ head('Desktop (1366x768, keyboard)');
 
 head('Privacy + errors');
 check('no requests to any other server (no tracking, no analytics, no fonts, no CDNs)', foreign.size === 0, [...foreign].slice(0, 5).join(', '));
-check('nothing stored except the local save', await D.evaluate(() => Object.keys(localStorage).every((k) => k === 'jetpack-forever:v1') && document.cookie === ''), await D.evaluate(() => Object.keys(localStorage).join(',')));
+check('nothing stored except the local save', await D.evaluate(() => Object.keys(localStorage).every((k) => k === 'run-away-from-aryan:v1') && document.cookie === ''), await D.evaluate(() => Object.keys(localStorage).join(',')));
 check('no console errors or exceptions during the whole session', pageErrors.length === 0, [...new Set(pageErrors)].slice(0, 6).join(' || '));
 
 await browser.close();

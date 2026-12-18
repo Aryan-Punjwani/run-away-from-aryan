@@ -1,9 +1,9 @@
 {
-  "name": "jetpack-forever",
+  "name": "run-away-from-aryan",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Jetpack Forever - an endless jetpack runner. The jetpack never runs out. Can you escape Aryan?",
+  "description": "Run Away From Aryan - an endless jetpack chase in your browser. Can you escape?",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/make-og.mjs",

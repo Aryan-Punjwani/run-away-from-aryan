@@ -30,9 +30,11 @@ async function newPage() {
   const page = await ctx.newPage();
   page.__cdp = await ctx.newCDPSession(page);
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+  if (process.env.TRACE) page.on('console', (m) => { if (m.text().startsWith('f')) console.log(m.text()); });
   await page.goto(url + '?debug', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__jf && window.__jf.game.state === 'menu', null, { timeout: 60000 });
   await page.waitForTimeout(1200); // music is composed in the background; let it finish
+  if (process.env.NM) await page.evaluate((v) => { const [s, d] = v.split(','); window.__nmSeed = +s; window.__nmDist = +d; }, process.env.NM);
   await page.evaluate(() => {
     const j = window.__jf, g = j.game;
     g.audio.setMuted(true);
@@ -43,6 +45,7 @@ async function newPage() {
     j.manual(true);
     // UI animations are stepped with the game clock (see step())
     window.__held = new WeakSet();
+    window.__trace = true; // the staged clips log their timing (shown with TRACE=1)
     window.__step = (n = 1) => {
       for (let i = 0; i < n; i++) j.tick(1 / 60);
       for (const a of document.getAnimations()) {
@@ -53,7 +56,8 @@ async function newPage() {
       }
     };
     /** Run game time forward without recording. */
-    window.__skipTo = (dist) => { const w = g.world; let n = 0; while (w.dist < dist && g.state === 'playing' && n++ < 40000) j.tick(1 / 60); };
+    /** Fly ahead off camera. `clean` keeps power-ups out of the lead-in too, so no stale banner opens the clip. */
+    window.__skipTo = (dist, clean) => { const w = g.world; let n = 0; while (w.dist < dist && g.state === 'playing' && n++ < 40000) { if (clean) window.__noPower(); j.tick(1 / 60); } };
     window.__next = (kind) => {
       const w = g.world;
       let best = null;
@@ -75,7 +79,7 @@ async function newPage() {
 }
 
 /** What the rehearsal prints: one line whenever something worth seeing changes. */
-const STATE = () => { const g = window.__jf.game, w = g.world; return `${g.state} stumbles=${w.stumbleCount} close=${w.chaserClose} near=${w.nearCount} smashed=${w.smashCount} boost=${w.boostT > 0} shield=${w.shield} beat=${w.beatAryan}`; };
+const STATE = () => { const g = window.__jf.game, w = g.world; return `${g.state} stumbles=${w.stumbleCount} close=${w.chaserClose} near=${w.nearCount} smashed=${w.smashCount} boost=${w.boostT > 0} shield=${w.shield} beat=${w.beatAryan} stage=${window.__stage ?? '-'} dist=${Math.round(w.dist / 50) * 50}`; };
 
 /** Record `seconds` of game time; `each(frame)` runs in the page before every frame. */
 async function record(page, name, seconds, each) {
@@ -111,58 +115,47 @@ async function record(page, name, seconds, each) {
 }
 
 const CLIPS = {
-  // 1. the start screen: title, Aryan hovering behind the pilot
+  // 1. the start screen: the title, Aryan's face, "Aryan hasn't played yet"
   async '01_start_screen'(page) {
     await page.evaluate(() => window.__step(90));
     await record(page, '01_start_screen', 7);
   },
 
-  // 2. weaving at top speed
-  async '02_high_speed_weaving'(page) {
+  // 2. the first seconds of a run: the swipe that starts it, and Aryan right there chasing you
+  async '02_chase_opening'(page) {
+    await page.evaluate(() => window.__step(60));
+    await record(page, '02_chase_opening', 5, (f) => {
+      const j = window.__jf, g = j.game;
+      if (f === 24) {
+        j.seed(4242); g.setMode('endless'); g.startRun();
+        j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
+      }
+    });
+  },
+
+  // 3. weaving at speed, Aryan behind you the whole time
+  async '03_weaving_with_aryan'(page) {
     await page.evaluate(() => {
       const j = window.__jf, g = j.game;
       j.seed(20261217); g.setMode('endless'); g.startRun();
       j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(2950);
+      window.__skipTo(2600, true);
       window.__step(2);
     });
-    await record(page, '02_high_speed_weaving', 9);
+    await record(page, '03_weaving_with_aryan', 9, () => window.__noPower());
   },
 
-  // 3. a streak of close calls: the pilot dodges at the last moment, every time
-  async '03_near_miss_streak'(page) {
+  // 4. a streak of close calls: the pilot dodges at the last moment, every time
+  async '04_near_miss_streak'(page) {
     await page.evaluate(() => {
       const j = window.__jf, g = j.game;
-      j.seed(777001); g.setMode('endless'); g.startRun();
+      j.seed(window.__nmSeed || 9090); g.setMode('endless'); g.startRun();
       j.bot({ react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(1340);
+      window.__skipTo(window.__nmDist || 2000, true);
       j.bot({ react: 0.16, stepT: 0.14 }, 'touch', 0.07);
       window.__step(2);
     });
-    await record(page, '03_near_miss_streak', 9);
-  },
-
-  // 4. speed boost: grab it and smash through everything
-  async '04_speed_boost'(page) {
-    await page.evaluate(() => {
-      const j = window.__jf, g = j.game, w = g.world;
-      j.seed(31337); g.setMode('endless'); g.startRun();
-      j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
-      // fly until a speed boost is 1.6 s ahead
-      let n = 0;
-      while (g.state === 'playing' && n++ < 30000) {
-        const p = w.picks.find((p) => p.type === 0 && p.d > w.dist);
-        if (p && w.dist > 900 && (p.d - w.dist) / w.speed < 1.6) break;
-        j.tick(1 / 60);
-      }
-      window.__step(2);
-    });
-    await record(page, '04_speed_boost', 9, () => {
-      const j = window.__jf, w = j.game.world;
-      // while boosting: no dodging, just plough through; steer again just before it ends
-      if (w.boostT > 0.9 && !window.__plough) { window.__plough = true; j.bot(null); window.__goTo(1, 1); }
-      if (window.__plough && w.boostT <= 0.9) { window.__plough = false; j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch'); }
-    });
+    await record(page, '04_near_miss_streak', 9, () => window.__noPower());
   },
 
   // 5. clip an obstacle: stumble, and Aryan is suddenly right there
@@ -171,7 +164,7 @@ const CLIPS = {
       const j = window.__jf, g = j.game;
       j.seed(5150); g.setMode('endless'); g.startRun();
       j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(1160);
+      window.__skipTo(1160, true);
       window.__stage = 0;
       window.__step(2);
     });
@@ -181,7 +174,8 @@ const CLIPS = {
       if (window.__stage === 0 && f > 40) {
         // pick the next solid, stationary obstacle that has a way out beside it, and sit in front of it...
         const o = window.__next();
-        if (o && !o.soft && o.kind <= 3 && window.__secondsTo(o) > 0.7 && window.__secondsTo(o) < 1.3) {
+        // (towers, skyscraper corners and billboards: wide enough that a late dodge always clips them)
+        if (o && !o.soft && (o.kind === 0 || o.kind === 1 || o.kind === 3) && window.__secondsTo(o) > 0.7 && window.__secondsTo(o) < 1.3) {
           let rowMask = 0;
           for (const x of w.obs) if (Math.abs(x.d - o.d) < 8) rowMask |= x.mask;
           let pick = null;
@@ -194,6 +188,15 @@ const CLIPS = {
               if (!(rowMask & (1 << (r2 * 3 + l2)))) { pick = [c, r2 * 3 + l2]; break; }
             }
           }
+          // the move into position must not pass through anything you are flying alongside right now
+          if (pick) {
+            let busy = 0;
+            for (const x of w.obs) if (x !== o && !x.hit && x.d + x.hz > w.dist - 1.5 && x.d - x.hz < w.dist + w.speed * 0.6) busy |= x.mask;
+            let l = w.lane, rw = w.row;
+            const tl = pick[0] % 3, tr = (pick[0] / 3) | 0;
+            while (l !== tl) { l += l < tl ? 1 : -1; if (busy & (1 << (rw * 3 + l))) pick = null; }
+            while (pick && rw !== tr) { rw += rw < tr ? 1 : -1; if (busy & (1 << (rw * 3 + l))) pick = null; }
+          }
           if (pick) {
             j.bot(null);
             window.__goTo(pick[0] % 3, (pick[0] / 3) | 0);
@@ -203,15 +206,17 @@ const CLIPS = {
           }
         }
       } else if (window.__stage === 1) {
-        // ...and pull out a hair too late: the edge clips you
-        if (window.__secondsTo(window.__ob) < 0.03) {
+        if (window.__trace) console.log(`f${f} secTo=${window.__secondsTo(window.__ob).toFixed(4)} kind=${window.__ob.kind} cell=${w.lane},${w.row} to=${window.__to} px=${w.px.toFixed(2)},${w.py.toFixed(2)} ob=${window.__ob.cx.toFixed(2)},${window.__ob.cy.toFixed(2)} hx=${window.__ob.hx} hy=${window.__ob.hy} mask=${window.__ob.mask.toString(2)} alive=${w.alive}`);
+        // ...and pull out one frame too late: the edge clips you
+        if (window.__secondsTo(window.__ob) <= 1 / 60 + 1e-4) {
           window.__goTo(window.__to % 3, (window.__to / 3) | 0);
           window.__stage = 2;
           window.__at = f;
         }
       } else if (window.__stage === 2 && f > window.__at + 8) {
         j.bot({ react: 0.16, stepT: 0.15 }, 'touch');
-        window.__stage = 3;
+        // got away clean after all? line up the next one (while there is still clip left to show him close)
+        window.__stage = w.stumbleCount === 0 && f < 300 ? 0 : 3;
       }
     });
   },
@@ -223,7 +228,7 @@ const CLIPS = {
       localStorage.clear();
       j.seed(424242); g.setMode('endless'); g.startRun();
       j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, 'touch');
-      window.__skipTo(1560);
+      window.__skipTo(1560, true);
       window.__stage = 0;
       window.__step(2);
     });
@@ -240,6 +245,27 @@ const CLIPS = {
           window.__stage = 1;
         }
       }
+    });
+  },
+
+  // 7. the share card: game over, tap SHARE YOUR SCORE, the card ("I SCORED …" + the link)
+  async '07_share_card'(page) {
+    await page.evaluate(() => {
+      const j = window.__jf, g = j.game;
+      // as in an app's built-in browser: no share sheet, so the game shows the card itself
+      navigator.share = undefined; navigator.canShare = undefined;
+      j.seed(515151); g.setMode('endless'); g.startRun();
+      j.bot({ followCoins: true, react: 0.16, stepT: 0.15 }, false);
+      window.__skipTo(900, true);
+      j.bot(null);
+      let n = 0;
+      while (g.state === 'playing' && n++ < 6000) { window.__noPower(); j.tick(1 / 60); }
+      n = 0;
+      while (g.state !== 'over' && n++ < 2000) window.__step(1);
+      window.__step(120);
+    });
+    await record(page, '07_share_card', 8, (f) => {
+      if (f === 70) document.querySelector('#btn-share').click();
     });
   },
 };

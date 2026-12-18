@@ -1,4 +1,4 @@
-// Jetpack Forever — entry point and game state machine.
+// Run Away From Aryan — entry point and game state machine.
 
 import './ui/style.css';
 import faceUrl from '../assets/aryan-face.png';
@@ -160,6 +160,7 @@ export class Game {
     this.ui.hideOver();
     this.ui.showMenu(this.mode, this.dateKey, bestFor(this.mode, this.dateKey));
     this.syncMenuBand();
+    this.view.settleMenu();
     this.sharer.cancel();
   }
 

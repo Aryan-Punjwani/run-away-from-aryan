@@ -1,4 +1,4 @@
-# JETPACK FOREVER — Plan
+# RUN AWAY FROM ARYAN — Plan
 
 An endless jetpack runner. You never touch the ground. The jetpack never runs out.
 A cartoon Aryan (cutout face on a low-poly hoodie body) chases you on his own jetpack.
@@ -11,7 +11,7 @@ A cartoon Aryan (cutout face on a low-poly hoodie body) chases you on his own je
 - **Web Audio API** for all music and sound (generated in code, no audio files).
 - **DOM + CSS** for all UI (crisp text, safe-area insets), **Canvas 2D** for the share card.
 - **Playwright** (dev only) for player-style testing, perf measurement, OG image and reel footage.
-- **GitHub Pages** via a GitHub Actions workflow, base path `/jetpack-forever/`.
+- **GitHub Pages** via a GitHub Actions workflow, base path `/run-away-from-aryan/`.
 - No server, no accounts, no analytics, no ads, no network calls after load. `localStorage` only.
 
 ## Architecture
@@ -139,7 +139,7 @@ sfx synthesised per event. Unlock on first gesture, suspend when hidden, mute pe
 ### Process
 - [ ] Playwright play-tests (iPhone 390×844 touch + desktop), fairness run, perf run, look review
 - [ ] Feel pass + tuning notes
-- [ ] "Aryan's best" set from best legit test score
+- [ ] "Aryan's best": stays unset ("—") until Aryan posts his own real score
 - [ ] Deploy, verify live, record 5–6 vertical clips to `Videos/Reels/Simulation/jetpack_broll/`
 
 ## Rules that must hold

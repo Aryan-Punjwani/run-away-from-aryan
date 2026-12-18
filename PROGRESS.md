@@ -1,4 +1,4 @@
-# Progress
+# Progress — Run Away From Aryan
 
 **Build started:** 2026-12-17 13:45 (America/Toronto)
 
@@ -36,23 +36,30 @@
 - [x] `npm run test:fair` — every course checked by the validator and flown by a by-the-book bot
 - [x] `npm run test:play` — 120+ Playwright checks, phone (real touch events) and desktop (keys)
 - [x] `node tests/perf.mjs` — frame pacing, hitches, adaptive quality
-- [x] `node tests/pilot.mjs` — human-speed test pilot (sets the "Aryan's best" placeholder)
+- [x] `node tests/pilot.mjs` — human-speed test pilot (difficulty check only; never used for "Aryan's best")
 - [x] `node tests/sizes.mjs` — screenshots of every screen at 6 screen sizes
 - [x] `node tests/webkit.mjs` — smoke test in the Safari engine (loads, start screen, a run, game over, share card)
-- [x] `node tests/capture.mjs` — records the reel clips (`--dry` rehearses the six clips and prints what happens)
+- [x] `node tests/capture.mjs` — records the reel clips (`--dry` rehearses the seven clips and prints what happens)
 - [x] Clean-clone build: `npm ci` → fairness check → build works from a fresh checkout, exactly as the Pages workflow runs it
 
 ### Publishing
-- [x] Pages workflow, one-command deploy script, README
-- [ ] GitHub login with the personal account → repo → live link → live verification → clips of the live game
+- [x] Pages workflow, one-command deploy script (`npm run deploy`), README
+- [x] Live: https://aryan-punjwani.github.io/run-away-from-aryan/ (repo: github.com/Aryan-Punjwani/run-away-from-aryan)
+- [x] Commits use the account's GitHub noreply address; the only photo in the repo is `assets/aryan-face.png`
 
-## Next (in this order)
-1. GitHub login with the personal account (the only step that needs Aryan). Check `gh auth status` before anything else.
-2. Set this repo's commit identity to the account's GitHub noreply address and rewrite the existing commits to it.
-3. Put the live link in README (`__LIVE_URL__`), create the public repo, turn on Pages (workflow build), push.
-4. Wait for the workflow, then verify the LIVE site: `node tests/play.mjs <live url> shots/live`, meta tags, link preview image.
-5. Record the six clips from the live site: `node tests/capture.mjs <live url> <clips folder>`.
-6. Final report.
+### Update 2 (2026-12-17): play-test fixes, faster dodges, renamed to "Run Away From Aryan"
+- [x] "Aryan's best" is no longer a bot's score: `ARYAN_BEST = 0` shows "—" / "Aryan hasn't played yet", no sky banner,
+      no "YOU BEAT ARYAN" until Aryan sets his own real score
+- [x] Aryan is on screen during the whole run: low behind you and smaller while he is back, bigger at your shoulder
+      after a stumble, never over the lane ahead (`tests/chaser-probe.mjs` measures it for all 9 positions)
+- [x] Start screen frames his face fully between the title and the score boxes from the first frame
+      (`tests/menu-face.mjs` checks 9 phone sizes)
+- [x] Share card says "I SCORED"; share text "I scored X in Run Away From Aryan 🚀 Can you escape? <link>"
+- [x] Warm-up: the first ~16 s (440 m) use only single-row patterns, ~35% wider gaps, speed held near 25 m/s
+- [x] Hint says "SWIPE TO FLY" on any touch device (decided up front), keys only on desktop
+- [x] Game-over line: "You hit a skyscraper. Aryan caught up." (same pattern for every cause)
+- [x] Dodges ~30% faster: move time 0.13 s → 0.09 s, same easing, input buffering unchanged
+- [x] Renamed everywhere: title, logo (3 lines), tab title, link preview, manifest, share card, billboard, README
 
 ## Known issues
 - Not tested on a real iPhone: only Chromium's phone emulation plus a smoke test in the Safari engine (WebKit).
@@ -86,5 +93,4 @@
 - Score pop-ups ("CLOSE ×4! +160") are kept fully on screen when you are in an outside lane.
 - Reel clips: all six rehearsed and recorded once from the local production build and reviewed frame by frame
   (the stumble clip now picks an obstacle with a real way out, so it is a clip, not a crash).
-- "Aryan's best" = 36,721: the best of 12 runs by the human-speed test pilot (a 97 s, 4.6 km run; its median
-  was 6,311). Aryan should replace it with his own best in `src/config.ts`.
+- "Aryan's best" is unset (0) until Aryan plays and puts his own real score in `src/config.ts`.

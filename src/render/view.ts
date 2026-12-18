@@ -117,6 +117,16 @@ export class View {
   private cShake = 0;
   private cGrab = 0;
   private spin = 0;
+  private cScale = 1;
+  /**
+   * Aryan's chase poses during play (tuned with tests/chaser-probe.mjs so he is always in the lower part
+   * of a phone screen, never over the lane ahead). far = normal chase distance, close = after a stumble.
+   * z: distance behind you; x: sideways from you; dy: how far below you; yk: how much of your height
+   * he follows; s: his size.
+   */
+  chPose = { far: { z: 4.4, x: 0.7, dy: 0.95, yk: 0.75, s: 0.68 }, close: { x: 1.3, dy: 1.05, yk: 0.9, s: 1 } };
+  /** For tests: is Aryan drawn this frame. */
+  chaserOnScreen = false;
   private menuGap = 0;
   private smokeAcc = 0;
   private boostFx = 0;
@@ -259,6 +269,20 @@ export class View {
       if (p.view >= 0) pool[p.view].visible = false;
       p.view = -1;
     };
+  }
+
+  /**
+   * Put the start-screen camera and Aryan straight where they settle (his face framed between the
+   * title and the buttons), so the first frame already looks right instead of gliding into place.
+   */
+  settleMenu(): void {
+    if (this.scene3d !== 'menu') return;
+    const cam = this.stage.camera;
+    for (let i = 0; i < 60; i++) {
+      this.updateChaser(0, 0.25);
+      this.updateCamera(0.25, 0);
+      cam.updateMatrixWorld();
+    }
   }
 
   /** The start screen tells the camera where the free space is. */
@@ -609,9 +633,10 @@ export class View {
 
     let tx: number, ty: number, tz: number;
     let follow = 7;
+    let sc = 1; // the far chase pose is drawn smaller, so he reads as "further back"
     if (s === 'menu') {
       // hovering right behind the player, looming into frame
-      tx = (this.stage.portrait ? -0.5 : -0.9) + Math.sin(t * 0.9) * 0.08;
+      tx = (this.stage.portrait ? -0.4 : -0.9) + Math.sin(t * 0.9) * 0.08;
       ty = -0.42 + Math.sin(t * 1.7) * 0.1;
       tz = 2.9;
       follow = 3;
@@ -626,15 +651,20 @@ export class View {
       follow = 0;
       if (this.cGrab >= 1) this.spin += rdt * (9 - Math.min(6, this.sceneT * 4));
     } else {
-      // where he wants to be relative to you
+      // Always on screen: low behind you and small while he is far back, up at your shoulder when close.
+      // c = how close he is (0 = normal chase distance, 1 = right behind you after a stumble)
       if (w.px > 0.6) this.cSide = -1;
       else if (w.px < -0.6) this.cSide = 1;
-      const close = w.chaserGap < 8;
-      tx = w.px + this.cSide * (close ? 1.25 : 0.6);
-      ty = w.py - (close ? 0.6 : 1.6);
-      tz = w.chaserGap;
-      follow = close ? 6.5 : 3;
+      const c = Math.max(0, Math.min(1, (CFG.CHASER_FAR - w.chaserGap) / (CFG.CHASER_FAR - CFG.CHASER_CLOSE)));
+      const F = this.chPose.far, C = this.chPose.close;
+      tx = w.px + this.cSide * (F.x + (C.x - F.x) * c);
+      ty = (w.py * F.yk - F.dy) * (1 - c) + (w.py * C.yk - C.dy) * c;
+      tz = F.z + (CFG.CHASER_CLOSE - F.z) * c;
+      sc = F.s + (C.s - F.s) * c;
+      follow = 3 + 3.5 * c;
     }
+    this.cScale = damp(this.cScale, sc, 5, rdt);
+    r.root.scale.setScalar(this.cScale);
     if (follow > 0) {
       this.cX = damp(this.cX, tx, follow, rdt);
       this.cY = damp(this.cY, ty, follow, rdt);
@@ -644,6 +674,7 @@ export class View {
     const bob = Math.sin(t * 3.1) * 0.07;
     r.root.position.set(this.cX, this.cY + bob, this.cZ);
     r.root.visible = this.cZ < 13.5;
+    this.chaserOnScreen = r.root.visible && !this.headHidden;
     if (!r.root.visible) return;
 
     const near = Math.max(0, Math.min(1, (9 - this.cZ) / 6));
@@ -712,7 +743,7 @@ export class View {
         const band = Math.max(80, this.bandBottom - this.bandTop);
         const zoom = Math.max(0.7, Math.min(1, band / (0.3 * H)));
         fovT = (2 * Math.atan(Math.tan(((base + 10) * Math.PI) / 360) / zoom) * 180) / Math.PI;
-        _v.set(-0.5, -0.42 + 0.95, 2.9).project(cam);
+        _v.set(-0.4, -0.42 + 0.95, 2.9).project(cam);
         const yNow = (-_v.y * 0.5 + 0.5) * H;
         const yWant = this.bandTop + band * 0.5;
         const cur = this.shiftApplied > -0.5 ? this.shiftApplied : this.shift;

@@ -1,12 +1,12 @@
-# Jetpack Forever 🚀
+# Run Away From Aryan 🚀
 
-**The jetpack never runs out. Can you escape Aryan?**
+**An endless jetpack chase in your browser. Can you escape?**
 
 An endless jetpack runner you play in your browser. You never touch the ground: weave through a sunset skyline,
 dodge cranes, drones, helicopters, blimps and lightning, grab coins, and stay ahead of Aryan, who is chasing you on
 his own jetpack. If he catches you, it's over.
 
-**▶ Play: https://aryan-punjwani.github.io/jetpack-forever/**
+**▶ Play: https://aryan-punjwani.github.io/run-away-from-aryan/**
 
 Made with AI by [@thearyanpunj](https://instagram.com/thearyanpunj). Follow for the next game.
 
@@ -28,7 +28,7 @@ Made with AI by [@thearyanpunj](https://instagram.com/thearyanpunj). Follow for 
 - 🛡 **Shield** absorbs one hit.
 - Score = distance x multiplier + coins + close-call bonuses. The multiplier climbs the longer you survive.
 - **Daily Course** is the same sky for everyone, and changes at midnight Toronto time. **Endless** is a new sky every run.
-- Beat the "Aryan's best" banner in the sky to earn the trophy.
+- Once Aryan has posted a real score, beat the "Aryan's best" banner in the sky to earn the trophy.
 
 Scores and settings are saved on your device only. No accounts, no ads, no tracking, no analytics, nothing collected.
 
@@ -52,8 +52,13 @@ npm run deploy
 That builds, commits, pushes, and waits until the new version is live on GitHub Pages
 (the workflow in `.github/workflows/deploy.yml` does the publishing).
 
-To change the score to beat, edit `ARYAN_BEST` in `src/config.ts` and deploy. Speed, spacing and every other
-difficulty knob live in the same file.
+### Setting "Aryan's best"
+
+`ARYAN_BEST` in `src/config.ts` is the score players try to beat. It is `0` until Aryan plays: then the start screen
+shows "—" and "Aryan hasn't played yet", there is no banner in the sky and no "YOU BEAT ARYAN 🏆". To set it, play the
+game yourself, put **your own real score** there, and run `npm run deploy`. Never put a bot's or a test's score there.
+
+Speed, spacing and every other difficulty knob live in the same file.
 
 ## How it is built
 

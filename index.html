@@ -3,14 +3,14 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
-    <title>Jetpack Forever</title>
-    <meta name="description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <title>Run Away From Aryan</title>
+    <meta name="description" content="Run Away From Aryan: an endless jetpack chase in your browser. Can you escape?" />
     <meta name="theme-color" content="#241646" />
     <meta name="color-scheme" content="dark" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Jetpack Forever" />
+    <meta name="apple-mobile-web-app-title" content="Run From Aryan" />
     <meta name="format-detection" content="telephone=no" />
     <meta name="jf-build" content="__BUILD_ID__" />
 
@@ -20,18 +20,18 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Jetpack Forever" />
-    <meta property="og:title" content="Jetpack Forever" />
-    <meta property="og:description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <meta property="og:site_name" content="Run Away From Aryan" />
+    <meta property="og:title" content="Run Away From Aryan" />
+    <meta property="og:description" content="Run Away From Aryan: an endless jetpack chase in your browser. Can you escape?" />
     <meta property="og:url" content="__SITE_URL__" />
     <meta property="og:image" content="__SITE_URL__og-image.jpg" />
     <meta property="og:image:type" content="image/jpeg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Jetpack Forever: a jetpack pilot flying through a sunset skyline with Aryan chasing close behind" />
+    <meta property="og:image:alt" content="Run Away From Aryan: a jetpack pilot flying through a sunset skyline with Aryan chasing close behind" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Jetpack Forever" />
-    <meta name="twitter:description" content="The jetpack never runs out. Can you escape Aryan?" />
+    <meta name="twitter:title" content="Run Away From Aryan" />
+    <meta name="twitter:description" content="Run Away From Aryan: an endless jetpack chase in your browser. Can you escape?" />
     <meta name="twitter:image" content="__SITE_URL__og-image.jpg" />
 
     <style>
@@ -45,6 +45,7 @@
       }
       #loading.gone { opacity: 0; pointer-events: none; }
       #loading b { font-size: min(13vw, 68px); letter-spacing: 0.02em; font-style: italic; text-shadow: 0 4px 0 #1b1530; }
+      #loading .ld-from { font-style: italic; font-weight: 900; font-size: min(6vw, 32px); text-shadow: 0 3px 0 #1b1530; margin: -0.05em 0 -0.12em; }
       #loading i { font-style: italic; font-size: min(13vw, 68px); color: #ffd23f; text-shadow: 0 4px 0 #1b1530; margin-top: -0.08em; }
       #loading span { margin-top: 28px; opacity: 0.85; letter-spacing: 0.18em; font-size: 13px; }
       #loading u { display: block; width: 150px; height: 8px; margin-top: 12px; border-radius: 8px; background: rgba(27, 21, 48, 0.55); overflow: hidden; text-decoration: none; }
@@ -54,12 +55,12 @@
   </head>
   <body>
     <div id="loading" role="status" aria-live="polite">
-      <b>JETPACK</b><i>FOREVER</i>
+      <b>RUN AWAY</b><small class="ld-from">FROM</small><i>ARYAN</i>
       <span id="loading-text">FUELLING UP</span>
       <u></u>
     </div>
 
-    <canvas id="game" aria-label="Jetpack Forever game"></canvas>
+    <canvas id="game" aria-label="Run Away From Aryan game"></canvas>
 
     <div id="ui">
       <!-- screen effects -->
@@ -106,13 +107,14 @@
           <svg class="snd-off" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path class="wave" d="M16.5 9.5l5 5M21.5 9.5l-5 5" /></svg>
         </button>
         <div id="title">
-          <div class="t1">JETPACK</div>
-          <div class="t2">FOREVER</div>
+          <div class="t1">RUN AWAY</div>
+          <div class="t3">FROM</div>
+          <div class="t2">ARYAN</div>
           <div class="tag"><span class="tag-a">The jetpack never runs out.<br /></span>Can you escape Aryan?</div>
         </div>
         <div id="menu-bottom">
           <div id="bests">
-            <div class="best aryan"><img id="best-face" alt="" draggable="false" /><div><small>ARYAN'S BEST</small><b id="aryan-best">0</b></div></div>
+            <div class="best aryan"><img id="best-face" alt="" draggable="false" /><div><small>ARYAN'S BEST</small><b id="aryan-best">—</b><em id="aryan-note" class="hidden">Aryan hasn't played yet</em></div></div>
             <div class="best you"><div><small id="your-best-label">YOUR BEST</small><b id="your-best">0</b></div></div>
           </div>
           <div id="modes" role="group" aria-label="Game mode">
@@ -173,7 +175,7 @@
           <p id="share-tip" class="share-tip"></p>
           <p id="share-text"></p>
           <div class="row">
-            <a id="btn-download" class="btn primary" download="jetpack-forever-score.png">SAVE IMAGE</a>
+            <a id="btn-download" class="btn primary" download="run-away-from-aryan-score.png">SAVE IMAGE</a>
             <button id="btn-copy" class="btn">COPY TEXT</button>
           </div>
           <button id="btn-share-close" class="btn ghost">CLOSE</button>
@@ -185,11 +187,11 @@
       <div id="rotate" class="hidden">
         <div class="phone"></div>
         <b>ROTATE YOUR PHONE</b>
-        <small>Jetpack Forever plays best upright</small>
+        <small>Run Away From Aryan plays best upright</small>
       </div>
     </div>
 
-    <noscript><p style="color:#fff;font:16px system-ui;padding:24px">Jetpack Forever needs JavaScript to run.</p></noscript>
+    <noscript><p style="color:#fff;font:16px system-ui;padding:24px">Run Away From Aryan needs JavaScript to run.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -71,7 +71,7 @@ function buildAdAtlas(face: FaceArt): THREE.CanvasTexture {
   g.fillStyle = '#ffffff';
   fitText(g, 'NO FUEL. NO LIMITS.', 900, 900, 100); g.fillText('NO FUEL. NO LIMITS.', 512, y + 106);
   g.fillStyle = '#ffe66d';
-  fitText(g, 'JETPACK FOREVER', 800, 560, 46); g.fillText('JETPACK FOREVER', 512, y + 196);
+  fitText(g, 'RUN AWAY FROM ARYAN', 800, 640, 46); g.fillText('RUN AWAY FROM ARYAN', 512, y + 196);
 
   // 2: wanted
   y = 512;

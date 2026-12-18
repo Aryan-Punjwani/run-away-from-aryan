@@ -1,9 +1,9 @@
 import { defineConfig, type Plugin } from 'vite';
 
-// GitHub Pages serves the site from /jetpack-forever/.
+// GitHub Pages serves the site from /run-away-from-aryan/.
 // SITE_URL is the public address, used only for the link-preview meta tags (they need absolute URLs).
 // The deploy workflow sets it from the repository owner.
-const SITE_URL = (process.env.SITE_URL || 'http://localhost:4173/jetpack-forever/').replace(/\/?$/, '/');
+const SITE_URL = (process.env.SITE_URL || 'http://localhost:4173/run-away-from-aryan/').replace(/\/?$/, '/');
 
 function siteUrl(): Plugin {
   return {
@@ -19,7 +19,7 @@ function siteUrl(): Plugin {
 }
 
 export default defineConfig(({ command, isPreview }) => ({
-  base: command === 'build' || isPreview ? '/jetpack-forever/' : '/',
+  base: command === 'build' || isPreview ? '/run-away-from-aryan/' : '/',
   plugins: [siteUrl()],
   build: {
     target: 'es2020',

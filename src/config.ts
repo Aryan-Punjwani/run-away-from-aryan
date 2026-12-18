@@ -6,7 +6,7 @@ export const CELL = 2;
 
 export const CFG = {
   // --- movement
-  MOVE_TIME: 0.13, // seconds per grid step (ease-out)
+  MOVE_TIME: 0.09, // seconds per grid step (ease-out). Was 0.13: dodges are ~30% quicker, same easing
   BOUNCE_TIME: 0.11,
   STUMBLE_LOCK: 0.1, // input lock after a stumble (inputs are buffered)
   INPUT_BUFFER: 2,
@@ -17,6 +17,7 @@ export const CFG = {
   RAMP_D: 3100, // metres until top speed
   RAMP_POW: 1.55,
   INTRO_D: 150, // obstacle-free runway at the start
+  WARM_D: 440, // warm-up (~16 s): gentle single-row patterns, wider gaps, speed held near V0
 
   // --- world
   SPAWN_AHEAD: 250,
@@ -75,13 +76,11 @@ export const CFG = {
 /**
  * Aryan's best: the score to beat, shown on the start screen and as the banner you fly through.
  *
- * ARYAN: replace this number with your own real best whenever you like, then run `npm run deploy`.
- *
- * Until then it is the best of 12 runs by the human-speed test pilot (tests/pilot.mjs: 0.4 s
- * reactions, a quarter of a second per swipe, misreads 7% of rows, real touch swipes in the real
- * game). That run lasted 97 seconds and covered 4.6 km. The same pilot's median was 6,311.
+ * ARYAN: put YOUR OWN real best score here, then run `npm run deploy`.
+ * 0 means "not set yet": the start screen shows "—" and "Aryan hasn't played yet", there is no banner
+ * in the sky and no "YOU BEAT ARYAN" celebration. Never put a bot's or a test's score here.
  */
-export const ARYAN_BEST = 36721;
+export const ARYAN_BEST = 0;
 
 export const GAME_URL_FALLBACK = 'https://github.com/';
 export const CREDIT_URL = 'https://instagram.com/thearyanpunj';
@@ -89,7 +88,18 @@ export const CREDIT_TEXT = 'Made by @thearyanpunj with AI — follow for the nex
 
 export function speedAt(d: number): number {
   const t = d <= 0 ? 0 : d >= CFG.RAMP_D ? 1 : d / CFG.RAMP_D;
-  return CFG.V0 + (CFG.VMAX - CFG.V0) * (1 - Math.pow(1 - t, CFG.RAMP_POW));
+  const v = CFG.V0 + (CFG.VMAX - CFG.V0) * (1 - Math.pow(1 - t, CFG.RAMP_POW));
+  if (d >= CFG.WARM_D) return v;
+  // warm-up: hold close to the starting speed, then blend into the normal ramp (smooth, no jolt)
+  const k = d <= 0 ? 0 : d / CFG.WARM_D;
+  return CFG.V0 + (v - CFG.V0) * k * k * (3 - 2 * k);
+}
+
+/** 1 at the very start of a run, 0 once the warm-up is over. */
+export function warmAt(d: number): number {
+  if (d >= CFG.WARM_D) return 0;
+  const k = d <= CFG.INTRO_D ? 0 : (d - CFG.INTRO_D) / (CFG.WARM_D - CFG.INTRO_D);
+  return 1 - k * k;
 }
 
 /** 0 at the start, 1 at top difficulty. */

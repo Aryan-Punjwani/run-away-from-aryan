@@ -45,17 +45,18 @@ export function fmt(n: number): string {
   return s + out;
 }
 
+// "You hit X. Aryan caught up." for every way a run can end, so it reads with "ARYAN CAUGHT YOU"
 const CRASH_LINES = [
-  'You flew straight into a skyscraper.',
-  'That building was never going to move.',
-  'A radio mast. In broad daylight.',
-  'You are now part of the advertisement.',
-  'Helicopters 1, you 0.',
-  'Taken out by a delivery drone.',
-  'The birds slowed you down just enough.',
-  'You bounced off a blimp. A BLIMP.',
-  'The crane crate sends its regards.',
-  'Struck by lightning. He still caught you.',
+  'You hit a skyscraper. Aryan caught up.',
+  'You hit a skyscraper. Aryan caught up.',
+  'You hit a radio mast. Aryan caught up.',
+  'You hit a billboard. Aryan caught up.',
+  'You hit a helicopter. Aryan caught up.',
+  'You hit a drone. Aryan caught up.',
+  'You hit a flock of birds. Aryan caught up.',
+  'You hit a blimp. Aryan caught up.',
+  'You hit a crane. Aryan caught up.',
+  'You got hit by lightning. Aryan caught up.',
 ];
 const A_OR_AN = ['a skyscraper', 'a skyscraper', 'a radio mast', 'a billboard', 'a helicopter', 'a drone', 'a flock of birds', 'a blimp', 'a crane', 'lightning'];
 
@@ -150,7 +151,10 @@ export class UI {
       el.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
     }
 
-    const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    // A touch device, decided up front (not from the first input): the main pointer is a finger (every phone
+    // and tablet), or there are touch points and no mouse/trackpad. A touchscreen laptop keeps the key hints.
+    const mq = (q: string): boolean => !!window.matchMedia && window.matchMedia(q).matches;
+    const coarse = mq('(pointer: coarse)') || ((navigator.maxTouchPoints || 0) > 0 && !mq('(pointer: fine)'));
     $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE OR SWIPE TO START';
     $('hint-text').textContent = coarse ? 'SWIPE TO FLY' : 'ARROW KEYS OR WASD TO FLY';
     $('share-tip').textContent = coarse ? 'Press and hold the picture to save it, or just screenshot it.' : '';
@@ -166,7 +170,9 @@ export class UI {
 
   // ---------------------------------------------------------------- menu
   showMenu(mode: Mode, dateKey: string, yourBest: number): void {
-    $('aryan-best').textContent = fmt(this.aryanBest);
+    const set = this.aryanBest > 0;
+    $('aryan-best').textContent = set ? fmt(this.aryanBest) : '—';
+    $('aryan-note').classList.toggle('hidden', set);
     $('daily-date').textContent = prettyDate(dateKey) + ' · same for everyone';
     this.setMode(mode, yourBest);
     this.menu.classList.remove('hidden');
@@ -424,8 +430,8 @@ export class UI {
     this.faceZoomEl.classList.add('hidden');
     this.danger(0);
     $('over-cause').textContent = d.reason === CAUGHT_STUMBLE
-      ? `Clipped ${A_OR_AN[d.kind] ?? 'something'} with Aryan right behind you.`
-      : CRASH_LINES[d.kind] ?? 'He finally got you.';
+      ? `You clipped ${A_OR_AN[d.kind] ?? 'something'}. Aryan caught up.`
+      : CRASH_LINES[d.kind] ?? 'You hit something. Aryan caught up.';
     const badges = $('over-badges');
     badges.textContent = '';
     if (d.beatAryan) {

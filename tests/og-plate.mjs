@@ -19,8 +19,9 @@ await page.goto(url + '?debug', { waitUntil: 'load' });
 await page.waitForFunction(() => window.__jf && window.__jf.game.state === 'menu');
 await page.addStyleTag({ content: `
   #menu-bottom, #btn-mute, #loading { display: none !important; }
-  #title { margin: 44px 0 0 56px !important; }
-  #title .t1, #title .t2 { font-size: 118px !important; }
+  #title { margin: 30px 0 0 56px !important; padding: 0 !important; }
+  #title .t1, #title .t2 { font-size: 104px !important; -webkit-text-stroke-width: 13px !important; }
+  #title .t3 { font-size: 50px !important; margin-left: -0.2em !important; }
   #title .tag { font-size: 33px !important; margin-top: 26px !important; max-width: 560px; line-height: 1.22 !important; text-align: left !important; }
   #og-pill { position: fixed; left: 62px; bottom: 54px; z-index: 50; padding: 15px 28px 17px; border-radius: 999px; background: #ffd23f; color: #1b1530;
     font: 900 30px/1 ui-rounded, 'Arial Rounded MT Bold', 'Segoe UI', system-ui, sans-serif; letter-spacing: 0.05em; border: 4px solid #1b1530; box-shadow: 0 7px 0 #1b1530; }

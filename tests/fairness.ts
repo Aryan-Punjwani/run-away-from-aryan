@@ -6,7 +6,7 @@
 // 3. Flies a strict, by-the-book bot (same reaction model as the validator, real collision code)
 //    through real courses: it must never be touched.
 
-import { CFG, speedAt } from '../src/config';
+import { CFG, speedAt, beatAt } from '../src/config';
 import { hashString } from '../src/core/rng';
 import { Course, validateRows } from '../src/sim/generator';
 import { ALL_CELLS, KIND_NAMES } from '../src/sim/types';
@@ -24,6 +24,37 @@ let failures = 0;
 function fail(msg: string): void {
   failures++;
   if (failures <= 25) console.error('FAIL: ' + msg);
+}
+
+// ---------------------------------------------------------------- 0: the warm-up (first ~15 s of every run)
+{
+  const WARM = ['tower', 'twoTowers', 'billboard', 'masts', 'birds'];
+  // time and distance along the speed curve
+  let d = 0, t = 0, d15 = 0, tWarm = 0;
+  while (d < CFG.WARM_D || t < 15) {
+    const step = 0.05;
+    d += step;
+    t += step / speedAt(d);
+    if (t <= 15) d15 = d;
+    if (d <= CFG.WARM_D) tWarm = t;
+  }
+  let rows15 = 0, minGap15 = 99, minGapAfter = 99, bad = 0;
+  const N = Math.min(SEEDS, 2000);
+  for (let i = 0; i < N; i++) {
+    const c = new Course(hashString('warm-' + i));
+    c.ensure(1200);
+    for (const p of c.opening) if (p.d < CFG.WARM_D && WARM.indexOf(p.name) < 0) { bad++; fail(`warm-up used the combo pattern "${p.name}" at ${p.d.toFixed(0)} m`); }
+    // gaps between rows that hold obstacles (breathers are coin-only rows)
+    const solid = c.rows.filter((r) => r.mask !== 0);
+    for (let k = 1; k < solid.length; k++) {
+      const gapS = (solid[k].front - solid[k - 1].back) / speedAt(solid[k].front);
+      if (solid[k].front <= d15) { rows15++; if (gapS < minGap15) minGap15 = gapS; }
+      else if (solid[k].front < 1200 && gapS < minGapAfter) minGapAfter = gapS;
+    }
+  }
+  console.log(`warm-up: first ${CFG.WARM_D} m take ${tWarm.toFixed(1)} s; in the first 15 s you cover ${d15.toFixed(0)} m at ${speedAt(0).toFixed(0)}-${speedAt(d15).toFixed(1)} m/s`);
+  console.log(`  ${N} courses: ${(rows15 / N).toFixed(1)} obstacle rows in the first 15 s, tightest gap between obstacle rows there ${minGap15.toFixed(2)} s (from 15 s to 1.2 km: ${minGapAfter.toFixed(2)} s; rhythm at 1.2 km ${beatAt(1200).toFixed(2)} s)`);
+  console.log(`  combo patterns during the warm-up: ${bad}`);
 }
 
 // ---------------------------------------------------------------- 1 + 2: structure

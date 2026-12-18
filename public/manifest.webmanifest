@@ -1,7 +1,7 @@
 {
-  "name": "Jetpack Forever",
-  "short_name": "Jetpack",
-  "description": "The jetpack never runs out. Can you escape Aryan?",
+  "name": "Run Away From Aryan",
+  "short_name": "Run From Aryan",
+  "description": "Run Away From Aryan: an endless jetpack chase in your browser. Can you escape?",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
