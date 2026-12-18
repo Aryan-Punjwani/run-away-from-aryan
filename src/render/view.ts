@@ -21,6 +21,7 @@ const _s = new THREE.Vector3(1, 1, 1);
 const _e = new THREE.Euler();
 const _v = new THREE.Vector3();
 const _hc = new THREE.Vector3();
+const _hs = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
 function damp(cur: number, target: number, rate: number, dt: number): number {
@@ -125,9 +126,9 @@ export class View {
    * z: distance behind you; x: sideways from you; dy: how far below you; yk: how much of your height
    * he follows; s: his size.
    */
-  chPose = { far: { z: 4.4, x: 0.7, dy: 0.95, yk: 0.75, s: 0.68 }, close: { x: 1.3, dy: 1.05, yk: 0.9, s: 1 } };
+  chPose = { far: { z: 4.4, x: 0.7, dy: 0.95, yk: 0.75, s: 0.68 }, close: { z: CFG.CHASER_CLOSE, x: 1.3, dy: 1.05, yk: 0.9, s: 1.12 } };
   /** Wide screens (laptops): you fly lower in the frame, so he sits higher and further to the side. */
-  chPoseWide = { far: { z: 4.4, x: 1.5, dy: 0.4, yk: 0.75, s: 0.62 }, close: { x: 2.0, dy: 0.7, yk: 0.9, s: 1 } };
+  chPoseWide = { far: { z: 4.4, x: 1.5, dy: 0.4, yk: 0.75, s: 0.62 }, close: { z: CFG.CHASER_CLOSE, x: 2.0, dy: 0.7, yk: 0.9, s: 1 } };
   /** For tests: is Aryan drawn this frame. */
   chaserOnScreen = false;
   private menuGap = 0;
@@ -639,20 +640,36 @@ export class View {
     if (!head || !this.chaser.root.visible) return;
     const cam = this.stage.camera;
     cam.updateMatrixWorld();
-    head.position.set(0, 0.36, 0.02);
-    this.chaser.root.updateMatrixWorld(true);
-    head.getWorldPosition(_v);
-    cam.getWorldPosition(_hc);
-    const d = _v.distanceTo(_hc);
-    if (d < 1e-3) return;
-    const pull = Math.min(0.45, d * 0.5);
-    _v.lerp(_hc, pull / d);
-    head.parent!.worldToLocal(_v);
-    head.position.copy(_v);
-    const k = (d - pull) / d;
-    head.scale.x *= k;
-    head.scale.y *= k;
-    head.updateMatrixWorld();
+    const sx = head.scale.x, sy = head.scale.y;
+    for (let pass = 0; pass < 2; pass++) {
+      head.position.set(0, 0.36, 0.02);
+      head.scale.set(sx, sy, 1);
+      this.chaser.root.updateMatrixWorld(true);
+      head.getWorldPosition(_v);
+      cam.getWorldPosition(_hc);
+      const d = _v.distanceTo(_hc);
+      if (d < 1e-3) return;
+      const pull = Math.min(0.45, d * 0.5);
+      _v.lerp(_hc, pull / d);
+      head.parent!.worldToLocal(_v);
+      head.position.copy(_v);
+      const k = (d - pull) / d;
+      head.scale.set(sx * k, sy * k, 1);
+      head.updateMatrixWorld();
+      if (pass === 1 || this.scene3d !== 'play') break;
+      // Keep his whole face on screen while you fly: the camera follows a dive a moment after he does,
+      // which could push his chin off the bottom edge. Lift him just enough (in world units at his depth).
+      head.getWorldPosition(_v);
+      head.getWorldScale(_hs);
+      const dist = _v.distanceTo(_hc);
+      _v.y -= head.center.y * _hs.y;
+      _v.project(cam);
+      const lim = -0.93; // about 3.5% of the screen height clear of the bottom edge
+      if (_v.y >= lim) break;
+      const dy = (lim - _v.y) * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      this.chaser.root.position.y += dy;
+      this.cY += dy;
+    }
   }
 
   private updateChaser(dt: number, rdt: number): void {
@@ -692,7 +709,7 @@ export class View {
       const F = P.far, C = P.close;
       tx = w.px + this.cSide * (F.x + (C.x - F.x) * c);
       ty = (w.py * F.yk - F.dy) * (1 - c) + (w.py * C.yk - C.dy) * c;
-      tz = F.z + (CFG.CHASER_CLOSE - F.z) * c;
+      tz = F.z + (C.z - F.z) * c;
       sc = F.s + (C.s - F.s) * c;
       follow = 3 + 3.5 * c;
       // the first moments of a run: swoop from the big start-screen pose to the chase pose quickly,

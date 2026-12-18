@@ -270,12 +270,13 @@ export function drawCard(face: HTMLCanvasElement, d: CardData): HTMLCanvasElemen
   g.beginPath();
   g.rect(0, 0, W, H - 72);
   g.clip();
-  drawAryan(g, face, 300, 920, 0.86, 0.24);
+  drawAryan(g, face, 272, 930, 0.8, 0.24); // his fist ends left of the score (x ≈ 550)
   g.restore();
 
   // score
-  text(g, 'I SCORED', 760, 700, 52, '#ffffff', 12);
-  text(g, fmt(d.score), 760, 846, 168, '#ffd23f', 28, false, 560);
+  // the number stays right of his fist at any length (squeezed to fit, never over him)
+  text(g, 'I SCORED', 812, 700, 52, '#ffffff', 12);
+  text(g, fmt(d.score), 818, 846, 168, '#ffd23f', 28, false, 400);
   // mode pill
   const modeText = d.mode === 'daily' ? `DAILY COURSE · ${prettyDate(d.dateKey, true).toUpperCase()}` : 'ENDLESS MODE';
   g.font = `900 34px ${FONT}`;

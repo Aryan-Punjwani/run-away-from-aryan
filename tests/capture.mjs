@@ -92,14 +92,14 @@ async function record(page, name, seconds, each) {
         window.__step(1);
         // is Aryan's face fully on screen this frame? (only matters while flying)
         const L = window.__jf.layout(), h = L.head;
-        const vis = L.state !== 'playing' || (L.chaserVisible && h.y0 >= 0 && h.y1 <= L.H && h.x0 >= 0 && h.x1 <= L.W)
+        const vis = L.state !== 'playing' || (L.chaserVisible && h.y0 >= 0 && h.y1 <= L.H - 12 && h.x0 >= 0 && h.x1 <= L.W)
           ? '' : `${L.chaserVisible ? '' : 'hidden '}head ${h.x0},${h.y0}..${h.x1},${h.y1} player ${L.player.x0},${L.player.y0}..${L.player.x1},${L.player.y1}`;
         return [(0, eval)(`(${state})`)(), vis];
       }, [each ? each.toString() : '', f, STATE.toString()]);
       if (st !== last) { console.log(`  ${name} @${(f / FPS).toFixed(2)}s  ${st}`); last = st; }
       if (vis) off.push(`${(f / FPS).toFixed(2)}s ${vis}`);
     }
-    console.log(`  ${name}: Aryan's face fully on screen in ${Math.round(seconds * FPS) - off.length}/${Math.round(seconds * FPS)} playing frames`);
+    console.log(`  ${name}: Aryan's face fully on screen (12 px clear of the bottom) in ${Math.round(seconds * FPS) - off.length}/${Math.round(seconds * FPS)} playing frames`);
     for (const o of off.slice(0, 12)) console.log(`    off: ${o}`);
     return null;
   }
