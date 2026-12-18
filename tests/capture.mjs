@@ -27,6 +27,7 @@ async function newPage() {
     ...devices['iPhone 14'], viewport: { width: W, height: H }, screen: { width: W, height: H }, deviceScaleFactor: SCALE,
   });
   const page = await ctx.newPage();
+  page.__cdp = await ctx.newCDPSession(page);
   page.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await page.goto(url + '?debug', { waitUntil: 'load' });
   await page.waitForFunction(() => window.__jf && window.__jf.game.state === 'menu', null, { timeout: 60000 });
@@ -73,9 +74,12 @@ async function newPage() {
 /** Record `seconds` of game time; `each(frame)` runs in the page before every frame. */
 async function record(page, name, seconds, each) {
   const file = path.join(outDir, `${name}.mp4`);
+  // JPEG frames in (full-range), standard HD video out (BT.709, limited range) so every editor and phone shows the same colours
   const ff = spawn('ffmpeg', [
     '-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-',
-    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p', '-vf', 'scale=1080:1920:flags=lanczos',
+    '-vf', 'scale=1080:1920:flags=lanczos:in_range=full:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p',
+    '-c:v', 'libx264', '-preset', 'slow', '-crf', '15', '-pix_fmt', 'yuv420p',
+    '-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709',
     '-r', String(FPS), '-movflags', '+faststart', '-an', file,
   ], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((res, rej) => { ff.on('close', (c) => (c === 0 ? res() : rej(new Error('ffmpeg exit ' + c)))); });
@@ -83,8 +87,8 @@ async function record(page, name, seconds, each) {
   const t0 = Date.now();
   for (let f = 0; f < frames; f++) {
     await page.evaluate(([fn, f]) => { if (fn) (0, eval)(`(${fn})`)(f); window.__step(1); }, [each ? each.toString() : '', f]);
-    const shot = await page.screenshot({ type: 'jpeg', quality: 97 });
-    if (!ff.stdin.write(shot)) await new Promise((r) => ff.stdin.once('drain', r));
+    const { data } = await page.__cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 96, optimizeForSpeed: true });
+    if (!ff.stdin.write(Buffer.from(data, 'base64'))) await new Promise((r) => ff.stdin.once('drain', r));
   }
   ff.stdin.end();
   await done;

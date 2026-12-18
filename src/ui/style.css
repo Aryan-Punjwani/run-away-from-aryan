@@ -199,7 +199,7 @@ html, body {
   background: rgba(27, 21, 48, 0.78); border: 2px solid rgba(255, 255, 255, 0.22); text-align: left;
 }
 .best img { width: 40px; height: 46px; object-fit: contain; margin: -8px 0 -4px -6px; transform: rotate(-8deg); }
-.best small { display: block; font-size: 10.5px; letter-spacing: 0.12em; opacity: 0.85; }
+.best small { display: block; font-size: 10.5px; letter-spacing: 0.12em; opacity: 0.85; white-space: nowrap; }
 .best b { display: block; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .best.aryan b { color: var(--gold); }
 .best.you b { color: var(--cyan); }
@@ -338,10 +338,13 @@ html, body {
 }
 @media (max-width: 384px) {
   .btn { font-size: 14.5px; padding-left: 9px; padding-right: 9px; white-space: nowrap; }
+  .best { padding-left: 10px; padding-right: 8px; gap: 6px; }
+  .best small { font-size: 9.5px; letter-spacing: 0.08em; }
 }
 @media (max-width: 350px) {
   .btn { font-size: 13px; padding-left: 7px; padding-right: 7px; letter-spacing: 0.02em; }
-  .best small { font-size: 9.5px; letter-spacing: 0.08em; }
+  .best small { font-size: 8.5px; letter-spacing: 0.05em; }
+  .best img { width: 32px; height: 38px; }
   .mode small { font-size: 10px; }
 }
 @media (max-height: 640px) {
