@@ -50,6 +50,10 @@ Phase 2 checklist (tick as it goes):
       step right (screenshots in `shots/live-phase2/`, notes in `shots/live-phase2/notes.txt`),
       `tests/start.mjs` 59/59 (`shots/live-phase2-start/`). Self-review round 1 of those screenshots: nothing to fix
 - [ ] full `tests/play.mjs` against the live site (after the review, so the two do not slow each other down)
+- [ ] NOT LIVE YET, local commit `722f974` on `phase2`: the "NEW BEST!" badge was stretched into a wide bar
+      next to "YOU BEAT ARYAN 🏆" (an old class-name clash, found in self-review round 1 of the live
+      screenshots). Fixed and checked on the dev server; goes out with the next deploy, after the full
+      test chain has run on that build
 - [ ] independent review, round 1: started 12:02 (a fresh reviewer with only the list and the live address;
       it writes to `shots/review-round1/`, report in `shots/review-round1/REPORT.md`)
 
