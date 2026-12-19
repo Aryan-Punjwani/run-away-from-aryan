@@ -16,6 +16,10 @@
   --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Nunito", system-ui, -apple-system,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --u: min(1vw, 0.56vh); /* layout unit: scales with the short side of a portrait screen */
+  /* the three heights (set from src/config.ts at start-up; these are the same values) */
+  --row0: #ff7a1a; /* LOW */
+  --row1: #fff2a6; /* MID */
+  --row2: #2fdcff; /* TOP */
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -101,8 +105,35 @@ html, body {
   width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3a8 0%, var(--gold) 45%, #e09a00 100%);
   border: 2px solid #b87a00; display: inline-block;
 }
-#target { margin-top: 5px; font-size: 11.5px; letter-spacing: 0.08em; color: #fff; opacity: 0.92; text-shadow: 0 1px 0 var(--ink), 0 0 6px rgba(27, 21, 48, 0.9); min-height: 14px; }
+#hud-goals { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 5px; min-height: 20px; max-width: 96vw; }
+#target { font-size: 11.5px; letter-spacing: 0.08em; color: #fff; opacity: 0.92; text-shadow: 0 1px 0 var(--ink), 0 0 6px rgba(27, 21, 48, 0.9); min-height: 14px; white-space: nowrap; }
 #target.done { color: var(--gold); }
+/* the friend's score you are chasing in a challenge run */
+#rival {
+  flex: 0 1 auto; min-width: 0; max-width: 54vw; padding: 2px 9px; border-radius: 10px; font-size: 12px; letter-spacing: 0.03em; line-height: 1.25;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+  background: rgba(27, 21, 48, 0.85); border: 2px solid var(--pink); color: #fff;
+}
+#rival.done { border-color: var(--gold); color: var(--gold); }
+
+/* altimeter: which of the three heights you are on. Left edge, clear of the pause button. */
+#alt {
+  position: absolute; left: calc(8px + var(--sal)); top: 43%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 15px;
+  background: rgba(27, 21, 48, 0.66); border: 2px solid rgba(255, 255, 255, 0.2);
+}
+#alt span {
+  display: grid; place-items: center; width: 40px; height: 27px; border-radius: 9px; font-size: 10.5px; letter-spacing: 0.07em; line-height: 1;
+  color: var(--c); background: rgba(27, 21, 48, 0.55); border: 2px solid transparent; opacity: 0.6;
+  transition: transform 0.09s ease-out, opacity 0.09s linear;
+}
+#alt-2 { --c: var(--row2); }
+#alt-1 { --c: var(--row1); }
+#alt-0 { --c: var(--row0); }
+#alt span.on {
+  background: var(--c); color: var(--ink); border-color: var(--ink); opacity: 1; transform: scale(1.14);
+  box-shadow: 0 0 12px var(--c), 0 2px 0 var(--ink);
+}
 
 /* Aryan meter: his face slides towards you as he closes in */
 #meter { position: absolute; top: calc(14px + var(--sat)); right: calc(10px + var(--sar)); width: 98px; height: 46px; }
@@ -113,7 +144,7 @@ html, body {
 #meter-fill { position: absolute; inset: 0; background: linear-gradient(90deg, var(--red), var(--orange)); transform-origin: left center; transform: scaleX(0); }
 #meter-you {
   position: absolute; right: 0; top: 11px; width: 22px; height: 22px; border-radius: 50%;
-  background: var(--cyan); border: 3px solid var(--ink); box-shadow: 0 2px 0 var(--ink);
+  background: #fff; border: 3px solid var(--ink); box-shadow: 0 2px 0 var(--ink); /* (not cyan: that is the colour of the top height) */
 }
 #meter-face { position: absolute; left: 0; top: 0; width: 38px; height: 44px; will-change: transform; }
 #meter-face img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 0 rgba(27, 21, 48, 0.9)); }
@@ -122,13 +153,14 @@ html, body {
 #meter.close #meter-label { color: #ffd0d5; }
 @keyframes rage { 0% { transform: rotate(-9deg) scale(1.18); } 50% { transform: rotate(9deg) scale(1.3); } 100% { transform: rotate(-9deg) scale(1.18); } }
 
-#powers { position: absolute; top: calc(112px + var(--sat)); left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+/* (in the flow under the score, so the friend's score in a challenge run never sits under them) */
+#powers { display: flex; gap: 8px; margin-top: 5px; }
 .power {
   display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px 0 8px; border-radius: 17px;
   border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-size: 13px; letter-spacing: 0.06em;
 }
 #pw-boost { background: linear-gradient(180deg, #fff09a, var(--gold)); }
-#pw-shield { background: linear-gradient(180deg, #c8f4ff, #59cfff); }
+#pw-shield { background: linear-gradient(180deg, #ece2ff, #a98bff); }
 .pw-ico { font-size: 16px; }
 .pw-bar { width: 54px; height: 9px; border-radius: 5px; background: rgba(27, 21, 48, 0.3); overflow: hidden; }
 .pw-bar i { display: block; width: 100%; height: 100%; background: var(--ink); transform-origin: left center; will-change: transform; }
@@ -148,18 +180,19 @@ html, body {
   position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 24px; letter-spacing: 0.04em; opacity: 0; will-change: transform, opacity;
   -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 3px 0 var(--ink);
 }
-.pop.near { color: var(--cyan); font-size: clamp(22px, 7.4vw, 30px); }
+.pop.near { color: #fff; font-size: clamp(22px, 7.4vw, 30px); }
 .pop.coin { color: var(--gold); font-size: 20px; }
-.pop.smash { color: var(--orange); }
+.pop.smash { color: #ffb3d4; }
 .pop.bad { color: #ff7a88; font-size: 28px; }
 
-#banner { position: absolute; left: 0; right: 0; top: calc(152px + var(--sat)); display: grid; justify-items: center; text-align: center; }
+#banner { position: absolute; left: 0; right: 0; top: calc(168px + var(--sat)); display: grid; justify-items: center; text-align: center; }
 .ban {
   grid-area: 1 / 1; padding: 0 14px; font-size: clamp(21px, 6.6vw, 36px); line-height: 1.05; font-style: italic; opacity: 0; will-change: transform, opacity;
   -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink);
 }
 .ban.gold { color: var(--gold); }
 .ban.cyan { color: var(--cyan); }
+.ban.violet { color: #cdb8ff; }
 .ban.red { color: #ff6b7a; }
 .ban.white { color: #fff; }
 .ban small { display: block; margin-top: 3px; font-size: 0.46em; font-style: normal; letter-spacing: 0.08em; -webkit-text-stroke: 5px var(--ink); }
@@ -208,8 +241,6 @@ html, body {
 .best small { display: block; font-size: 10.5px; letter-spacing: 0.12em; opacity: 0.85; white-space: nowrap; }
 .best b { display: block; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .best.aryan b { color: var(--gold); }
-.best em { display: block; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1.15; opacity: 0.8; white-space: nowrap; }
-.best em.hidden { display: none; }
 .best.you b { color: var(--cyan); }
 
 #modes { display: flex; gap: 10px; }
@@ -229,6 +260,22 @@ html, body {
   font-size: clamp(20px, 6.4vw, 27px); font-weight: 900; letter-spacing: 0.06em; animation: pulse 1.25s ease-in-out infinite;
 }
 .start:active { transform: translateY(6px) !important; box-shadow: 0 1px 0 var(--ink); animation: none; }
+.start.long { font-size: clamp(13px, 4.2vw, 19px); letter-spacing: 0.04em; }
+
+/* opened from a challenge link: who is challenging you, in place of the mode buttons */
+#challenge {
+  position: relative; display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 8px 46px 8px 14px; border-radius: 18px;
+  background: linear-gradient(180deg, #ffa3cd 0%, var(--pink) 62%, #e3327f 100%); border: 3px solid var(--ink); box-shadow: 0 5px 0 var(--ink);
+  color: var(--ink); text-align: center; animation: chIn 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+@keyframes chIn { from { opacity: 0; transform: scale(0.86); } to { opacity: 1; transform: none; } }
+#ch-line { margin: 0; font-size: clamp(15px, 4.5vw, 18px); line-height: 1.16; text-wrap: balance; overflow-wrap: anywhere; }
+#ch-line .ch-beat { white-space: nowrap; }
+#ch-line #ch-score { font-variant-numeric: tabular-nums; }
+#ch-close {
+  position: absolute; right: 7px; top: 50%; width: 34px; height: 34px; margin-top: -17px; padding: 0; border-radius: 50%; cursor: pointer;
+  border: 2px solid var(--ink); background: rgba(255, 255, 255, 0.4); color: var(--ink); font-size: 14px; font-weight: 900; line-height: 1;
+}
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 
 /* ------------------------------------------------------------ overlays */
@@ -285,6 +332,18 @@ html, body {
   -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink);
 }
 #over-mode { font-size: 12px; letter-spacing: 0.16em; color: #d9cdf5; margin-top: -4px; }
+/* challenge result: "YOU BEAT SAM! 🏆" / "SAM wins by 1,204" */
+#over-challenge {
+  max-width: 100%; margin-top: -3px; padding: 5px 14px; border-radius: 13px; font-size: clamp(15px, 4.6vw, 19px); line-height: 1.15; letter-spacing: 0.02em;
+  overflow-wrap: anywhere; text-wrap: balance; background: rgba(27, 21, 48, 0.6); border: 2px solid var(--pink); color: #fff;
+  animation: badgeIn 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) 0.45s both;
+}
+#over-challenge.win { background: linear-gradient(180deg, #fff09a, var(--gold)); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); color: var(--ink); }
+/* Play again + Challenge a friend, side by side */
+.main-row .btn.big { flex: 1 1 0; width: auto; min-width: 0; padding: 8px 6px; font-size: clamp(17px, 5.4vw, 23px); line-height: 1.05; white-space: normal; }
+.btn.rival { background: linear-gradient(180deg, #ffa3cd 0%, var(--pink) 60%, #e3327f 100%); }
+.main-row .btn.rival { font-size: clamp(14px, 4.3vw, 18px); letter-spacing: 0.03em; }
+#challenge-text { display: block; text-wrap: balance; }
 #over-stats { display: flex; width: 100%; gap: 6px; }
 #over-stats div { flex: 1 1 0; padding: 7px 2px 6px; border-radius: 14px; background: rgba(27, 21, 48, 0.55); }
 #over-stats b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
@@ -306,6 +365,31 @@ html, body {
   -webkit-user-select: text; user-select: text; word-break: break-word;
 }
 #share-text .nobr { white-space: nowrap; }
+
+/* challenge dialogs: nickname (asked once) and the link itself (when there is no share sheet) */
+#nick, #link { background: rgba(27, 21, 48, 0.88); z-index: 6; }
+/* high on the screen, so the on-screen keyboard never covers the buttons */
+#nick { align-items: flex-start; padding-top: calc(max(7vh, 26px) + var(--sat)); }
+.nick-card, .link-card { animation: cardIn 0.22s cubic-bezier(0.2, 1.3, 0.4, 1) both; }
+.dlg-tip { margin: -3px 0 0; font-size: 13px; font-weight: 700; line-height: 1.35; opacity: 0.86; text-wrap: balance; }
+.dlg-note { margin: -5px 0 0; font-size: 11.5px; font-weight: 700; line-height: 1.3; opacity: 0.72; min-height: 15px; }
+.dlg-note.bad { color: #ffb0b9; opacity: 1; }
+#nick-input, #link-box {
+  width: 100%; margin: 0; border-radius: 14px; border: 3px solid var(--ink); outline: none; -webkit-appearance: none; appearance: none;
+  font-family: var(--font); font-weight: 800; pointer-events: auto; touch-action: manipulation;
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+}
+#nick-input { padding: 12px 14px; background: #fff; color: var(--ink); font-size: 20px; line-height: 1.25; text-align: center; }
+#nick-input::placeholder { color: rgba(27, 21, 48, 0.42); font-weight: 700; }
+#nick-input:focus { box-shadow: 0 0 0 3px var(--gold); }
+#link-box {
+  padding: 10px 12px; background: rgba(27, 21, 48, 0.65); color: #fff; font-size: 16px; line-height: 1.3; text-align: left;
+  resize: none; overflow: hidden; word-break: break-all; border-color: rgba(255, 255, 255, 0.3); min-height: 62px; max-height: 40vh;
+}
+.link-status { margin: -2px 0 0; font-size: 19px; line-height: 1.2; color: #8dffc4; min-height: 23px; }
+.link-status.plain { color: #fff; font-size: 15px; }
+.nick-card .btn, .link-card .btn { width: 100%; }
+.link-card .row .btn { width: auto; }
 
 #toast {
   position: absolute; left: 50%; bottom: calc(26px + var(--sab)); transform: translateX(-50%); z-index: 9; white-space: nowrap;

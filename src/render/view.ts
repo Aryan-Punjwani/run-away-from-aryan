@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { CFG, LANE_X, ROW_Y, speedAt } from '../config';
 import { Coin, E, Evt, K, Ob, PICK_BOOST, Pickup } from '../sim/types';
-import { World } from '../sim/world';
+import { DIR_DOWN, DIR_LEFT, DIR_RIGHT, DIR_UP, World } from '../sim/world';
 import { City } from './city';
 import { Clouds, LaneLights, Particles, PuffClouds, SpeedLines } from './fx';
+import { HeightMarks, PlayerRing, RAIL_X, Rails, rowRgb } from './heights';
 import { CharRig, FaceArt, Flame, buildChaser, buildPlayer, coinGeometry, glowSprite, pickupGeometries, shieldBubble } from './models';
 import { ObstacleKit } from './obstacles';
 import { Sky } from './sky';
@@ -26,6 +27,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 function damp(cur: number, target: number, rate: number, dt: number): number {
   return cur + (target - cur) * (1 - Math.exp(-rate * dt));
+}
+
+/** The pilot's sideways lunge into the wall and back: out fast, back with a small overshoot. t in seconds. */
+function lunge(t: number): number {
+  const OUT = 0.055, BACK = 0.21;
+  if (t < 0) return 0;
+  if (t < OUT) {
+    const k = t / OUT;
+    return 1 - (1 - k) * (1 - k);
+  }
+  const k = (t - OUT) / BACK;
+  if (k >= 1) return 0;
+  // back past the lane centre a little, then settle
+  return (1 - k) * (1 - k) * Math.cos(k * Math.PI * 1.5);
 }
 
 /** Corner brackets (the sight), or a bold X drawn in the same square. White, tinted by the material. */
@@ -66,6 +81,10 @@ export class View {
   clouds: Clouds;
   lines: SpeedLines;
   lights: LaneLights;
+  /** Height cues: a coloured frame on every obstacle, rails at the three heights, a ring around the pilot. */
+  marks: HeightMarks;
+  rails: Rails;
+  ring: PlayerRing;
   puffs: PuffClouds;
   sparks: Particles; // additive
   smoke: Particles; // alpha blended
@@ -83,6 +102,8 @@ export class View {
   private gate: THREE.Group;
   private gateTex: THREE.CanvasTexture;
   private gateCanvas: HTMLCanvasElement;
+  /** What the fly-through banner says (for tests). */
+  gateLabel = '';
   private face: FaceArt;
 
   time = 0;
@@ -140,6 +161,16 @@ export class View {
   /** The face-zoom overlay takes over from the 3D head for a moment. */
   headHidden = false;
   private lightK = 0;
+  private cueK = 0; // height cues: 0 on the start screen, 1 in flight
+  // wall bump / edge nudge: a view-only offset on the pilot (the sim keeps them in their lane)
+  private bumpT = 9;
+  private bumpDir = 0;
+  private nudgeT = 9;
+  private nudgeX = 0;
+  private nudgeY = 0;
+  private camKick = 0;
+  /** For tests: where the pilot is drawn, sideways, relative to where the sim has them. */
+  pilotOffsetX = 0;
 
   constructor(stage: Stage, world: World, face: FaceArt) {
     this.stage = stage;
@@ -157,14 +188,20 @@ export class View {
     scene.add(this.lines.mesh);
     this.lights = new LaneLights();
     scene.add(this.lights.mesh);
+    this.rails = new Rails();
+    this.marks = new HeightMarks();
+    this.ring = new PlayerRing();
+    scene.add(this.rails.mesh, this.marks.mesh, this.ring.mesh);
     this.puffs = new PuffClouds();
     scene.add(this.puffs.mesh);
 
-    // the sight: a bracket that shows where you will cross the next row. Cyan = clear, red = blocked.
+    // the sight: a bracket that shows where you will cross the next row, in the colour of the height you
+    // are on. A red X on it = that spot is blocked.
     const sightMat = (tex: THREE.Texture): THREE.MeshBasicMaterial =>
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0 });
     this.sight = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), sightMat(sightTexture(false)));
     this.sightX = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.75), sightMat(sightTexture(true)));
+    (this.sightX.material as THREE.MeshBasicMaterial).color.set(0xff3b52);
     this.sight.renderOrder = 40;
     this.sightX.renderOrder = 41;
     this.sight.visible = this.sightX.visible = false;
@@ -203,7 +240,7 @@ export class View {
     };
     for (let i = 0; i < 2; i++) {
       this.pickBoost.push(mk(pg.boost, 0xffb020));
-      this.pickShield.push(mk(pg.shield, 0x40c8ff));
+      this.pickShield.push(mk(pg.shield, 0xa78bff)); // violet: cyan now means "top height"
     }
 
     this.bubble = shieldBubble();
@@ -253,7 +290,9 @@ export class View {
     g.font = '900 84px "Avenir Next", "Arial Black", "Segoe UI Black", Arial, sans-serif';
     g.fillText("ARYAN'S BEST", 512, 86);
     g.font = '900 96px "Avenir Next", "Arial Black", "Segoe UI Black", Arial, sans-serif';
-    g.fillText(Math.round(best).toLocaleString('en-US'), 512, 186);
+    const num = Math.round(best).toLocaleString('en-US');
+    g.fillText(num, 512, 186);
+    this.gateLabel = `ARYAN'S BEST ${num}`;
     this.gateTex.needsUpdate = true;
   }
 
@@ -317,6 +356,8 @@ export class View {
     this.fovPunch = 6;
     this.pWobble = 0;
     this.superman = 0;
+    this.bumpT = this.nudgeT = 9;
+    this.camKick = 0;
     this.gate.visible = false;
     this.bubble.visible = false;
     this.cZ = Math.max(this.cZ, 3.2);
@@ -354,6 +395,7 @@ export class View {
         this.addTrauma(0.55);
         this.pWobble = 1;
         this.cAnger = 1;
+        if (e.a < 0) break; // a wall bump: its own sparks are on the wall (E.WallBump)
         for (let i = 0; i < 16; i++) {
           const a = Math.random() * 6.283, sp = 3 + Math.random() * 6;
           this.sparks.spawn(w.px, w.py, 0, Math.cos(a) * sp, Math.sin(a) * sp, 8 + Math.random() * 8, 0.45, 0.3, 0.04, 1, 0.55, 0.25, 1, 2.5);
@@ -384,7 +426,7 @@ export class View {
         for (let i = 0; i < 30; i++) {
           const a = Math.random() * 6.283, b = (Math.random() - 0.5) * 3, sp = 5 + Math.random() * 6;
           this.sparks.spawn(w.px + Math.cos(a) * 0.8, w.py + Math.sin(a) * 0.7, b * 0.4, Math.cos(a) * sp, Math.sin(a) * sp, b * 3 + 6,
-            0.6, 0.3, 0.02, 0.45, 0.85, 1, 1, 2.4);
+            0.6, 0.3, 0.02, 0.72, 0.58, 1, 1, 2.4);
         }
         break;
       }
@@ -393,7 +435,7 @@ export class View {
         for (let i = 0; i < 26; i++) {
           const a = (i / 26) * 6.283, sp = 6 + Math.random() * 3;
           this.sparks.spawn(w.px, w.py, 0, Math.cos(a) * sp, Math.sin(a) * sp, 2, 0.55, 0.36, 0.03,
-            boost ? 1 : 0.35, boost ? 0.8 : 0.8, boost ? 0.2 : 1, 1, 2.6);
+            boost ? 1 : 0.72, boost ? 0.8 : 0.58, boost ? 0.2 : 1, 1, 2.6);
         }
         this.fovPunch += boost ? 9 : 3;
         break;
@@ -441,8 +483,39 @@ export class View {
         break;
       }
       case E.Bump:
+        // harmless: a tiny bounce against the edge (top, bottom, or a forgiven touch of a side wall)
         this.pWobble = Math.max(this.pWobble, 0.25);
+        this.nudgeT = 0;
+        this.nudgeX = e.a === DIR_LEFT ? -1 : e.a === DIR_RIGHT ? 1 : 0;
+        this.nudgeY = e.a === DIR_UP ? 1 : e.a === DIR_DOWN ? -1 : 0;
         break;
+      case E.WallBump: {
+        // shoulder into the building wall: lunge and bounce back, sparks and dust where it hit, a hard shake
+        const side = e.a === DIR_LEFT ? -1 : 1;
+        this.bumpT = 0;
+        this.bumpDir = side;
+        this.camKick = side;
+        this.addTrauma(0.5);
+        this.rails.flash(side);
+        const wx = side * (RAIL_X - 0.02), wy = w.py;
+        const n = fx > 0.8 ? 22 : 12;
+        for (let i = 0; i < n; i++) {
+          // sparks spray back off the wall, toward the lane and along the direction of flight
+          const up = (Math.random() - 0.5) * 9, back = 6 + Math.random() * 16;
+          this.sparks.spawn(wx, wy + (Math.random() - 0.5) * 0.7, -0.1 - Math.random() * 0.5,
+            -side * (2 + Math.random() * 7), up, back, 0.34 + Math.random() * 0.22, 0.26, 0.03,
+            1, 0.72 + Math.random() * 0.25, 0.3 + Math.random() * 0.3, 1, 2.2, 6);
+        }
+        const d = fx > 0.8 ? 12 : 7;
+        for (let i = 0; i < d; i++) {
+          // a puff of masonry dust
+          const g = 0.78 + Math.random() * 0.16;
+          this.smoke.spawn(wx - side * Math.random() * 0.25, wy + (Math.random() - 0.5) * 0.9, -0.2 - Math.random() * 0.6,
+            -side * (0.6 + Math.random() * 2.2), (Math.random() - 0.3) * 2.4, 5 + Math.random() * 9,
+            0.5 + Math.random() * 0.3, 0.3, 1.25, g, g * 0.9, g * 0.95, 0.6, 1.6);
+        }
+        break;
+      }
     }
   }
 
@@ -471,6 +544,10 @@ export class View {
     this.kit.update(w.obs, w.dist, t, dt);
     this.lightK = damp(this.lightK, menu ? 0 : 1, 3, rdt);
     this.lights.update(w.dist, this.lightK);
+    // height cues: in flight only (they fade as the run ends)
+    this.cueK = damp(this.cueK, playing ? 1 : 0, playing ? 6 : 3.5, rdt);
+    this.rails.update(w.dist, this.cueK, rdt);
+    this.marks.update(w.obs, w.dist, this.cueK);
 
     // ---- coins
     const coins = w.coins;
@@ -521,6 +598,9 @@ export class View {
     this.updateCamera(rdt, speedK);
     this.placeHead();
     this.updateSight(rdt, playing);
+    // the ring takes the colour of the height you are on (the one you just swiped to: it leads the pilot by a few frames)
+    const pr = this.player.root.position;
+    this.ring.update(pr.x, pr.y, pr.z, w.row, playing && w.alive && this.player.root.visible ? 1 : 0, stage.camera, rdt);
 
     // ---- effects
     const sk = playing ? speedK : menu ? 0.08 : 0;
@@ -544,6 +624,26 @@ export class View {
       y = (this.stage.portrait ? 0.5 : 0.9) + Math.sin(t * 1.3) * 0.14;
     } else y += Math.sin(t * 2.4) * 0.035;
 
+    // wall bump: a sideways lunge into the wall and back. Edge nudge: a tiny bounce. Both are drawn only:
+    // the sim never moves the pilot out of their lane.
+    this.bumpT += rdt;
+    this.nudgeT += rdt;
+    let offX = 0, offY = 0, bumpRoll = 0;
+    if (playing) {
+      const b = lunge(this.bumpT);
+      offX += this.bumpDir * b * 0.92;
+      bumpRoll = -this.bumpDir * b * 0.55; // leans into the wall, recoils with the bounce
+      if (this.nudgeT < 0.17) {
+        const k = this.nudgeT / 0.17;
+        const n = Math.sin(k * Math.PI) * (1 - k * 0.4) * 0.24;
+        offX += this.nudgeX * n;
+        offY += this.nudgeY * n;
+      }
+    }
+    this.pilotOffsetX = offX;
+    x += offX;
+    y += offY;
+
     // banking into moves, pitching into climbs and dives
     const rollT = playing ? Math.max(-0.75, Math.min(0.75, -w.vx * 0.05)) : Math.sin(t * 0.7 + 1) * 0.12;
     const pitchT = playing ? Math.max(-0.4, Math.min(0.4, w.vy * 0.03)) : 0;
@@ -558,7 +658,7 @@ export class View {
       x = w.px; y = w.py;
       r.root.rotation.set(0, 0, this.spin);
     } else {
-      r.root.rotation.set(this.pPitch * 0.5, -this.pRoll * 0.3 + Math.sin(t * 31) * wob * 0.25, this.pRoll + Math.sin(t * 26) * wob * 0.6);
+      r.root.rotation.set(this.pPitch * 0.5, -this.pRoll * 0.3 + Math.sin(t * 31) * wob * 0.25, this.pRoll + bumpRoll + Math.sin(t * 26) * wob * 0.6);
     }
     r.root.position.set(x, y, z);
     r.body.rotation.x = -1.02 - this.superman * 0.34 + this.pPitch * 0.5;
@@ -838,7 +938,10 @@ export class View {
 
     const sh = this.trauma * this.trauma;
     const t = this.time;
-    const sx = (Math.sin(t * 71.3) + Math.sin(t * 43.7 + 1.3)) * 0.5 * sh * 0.4;
+    // a wall bump shoves the camera toward the wall for a moment, on top of the shake
+    this.camKick = damp(this.camKick, 0, 9, rdt);
+    const kick = s === 'play' ? this.camKick * 0.22 : 0;
+    const sx = (Math.sin(t * 71.3) + Math.sin(t * 43.7 + 1.3)) * 0.5 * sh * 0.4 + kick;
     const sy = (Math.sin(t * 63.1 + 2.1) + Math.sin(t * 37.9)) * 0.5 * sh * 0.36;
     cam.position.set(this.camX + sx, this.camY + sy, this.camZ);
     cam.rotation.set(this.camPitch + sy * 0.03, this.camYaw + sx * 0.022, this.camRoll + Math.sin(t * 55) * sh * 0.045);
@@ -877,7 +980,8 @@ export class View {
         if (toGo <= 0.5 || r.mask === 0) continue;
         if (toGo > 150) break;
         z = -toGo;
-        show = toGo > 110 ? (150 - toGo) / 40 : 1;
+        // (it fades as the row arrives: by then it would only sit on top of the pilot and their ring)
+        show = toGo > 110 ? (150 - toGo) / 40 : toGo < 13 ? Math.max(0, (toGo - 4) / 9) : 1;
         bad = (r.mask >> (w.row * 3 + w.lane)) & 1;
         break;
       }
@@ -892,8 +996,10 @@ export class View {
     const far = Math.sqrt(Math.max(1, -z / 45));
     const pulse = 1 + this.sightBad * 0.12 * Math.sin(this.time * 18);
     const m = this.sight.material as THREE.MeshBasicMaterial;
-    m.color.setRGB(0.3 + 0.7 * this.sightBad, 0.95 - 0.72 * this.sightBad, 1 - 0.68 * this.sightBad);
-    m.opacity = this.sightA * (0.62 + 0.3 * this.sightBad);
+    // the bracket has the colour of the height it sits on; blocked = a red X across it
+    const rc = rowRgb(w.row);
+    m.color.setRGB(rc[0], rc[1], rc[2], THREE.SRGBColorSpace);
+    m.opacity = this.sightA * (0.78 + 0.2 * this.sightBad);
     this.sight.position.set(x, y, z);
     this.sight.scale.setScalar(far * pulse);
     const mx = this.sightX.material as THREE.MeshBasicMaterial;
@@ -939,6 +1045,7 @@ export class View {
     });
     const coins = this.coinMesh.count;
     if (coins === 0) this.coinMesh.count = 1;
+    this.marks.warm();
     try {
       this.stage.renderer.compile(this.stage.scene, this.stage.camera);
       this.stage.render();
@@ -948,6 +1055,7 @@ export class View {
     for (const o of hidden) o.visible = false;
     for (const o of culled) o.frustumCulled = true;
     this.coinMesh.count = coins;
+    this.marks.update(this.world.obs, this.world.dist, 0);
   }
 }
 

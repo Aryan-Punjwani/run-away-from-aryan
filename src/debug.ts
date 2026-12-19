@@ -7,6 +7,8 @@
 
 import * as THREE from 'three';
 import type { Game } from './main';
+import { ROW_CSS, ROW_Y } from './config';
+import { RAIL_X } from './render/heights';
 import { BOT_STRICT, Bot, BotOpts } from './sim/bot';
 import { Course } from './sim/generator';
 
@@ -42,6 +44,7 @@ export function installDebug(game: Game): void {
   if (!params.has('debug')) return;
 
   let bot: Bot | null = null;
+  let cueWas: [THREE.Object3D, boolean][] | null = null;
   const api = {
     game,
     /**
@@ -147,7 +150,75 @@ export function installDebug(game: Game): void {
         beatAryan: w.beatAryan, obs: w.obs.length, coinsLive: w.coins.length,
         fps: +game.stage.fps.toFixed(1), quality: game.stage.qLevel, calls: r.render.calls, tris: r.render.triangles,
         sfx: game.audio.sfxCount, audio: game.audio.ready, muted: game.audio.muted,
+        wallBumps: w.wallBumps, caughtReason: w.caughtReason, time: +w.time.toFixed(3), mercyT: +w.mercyT.toFixed(2),
+        px: +w.px.toFixed(3), py: +w.py.toFixed(3), pilotOffsetX: +game.view.pilotOffsetX.toFixed(3),
+        swipes: game.input.swipes, ring: game.view.ring.shown, marks: game.view.marks.count,
+        challenge: game.challenge, rival: game.rival, aryanBest: w.aryanBest,
+        // what a wall bump looks and sounds like: live sparks and dust, how hard the camera is shaking
+        sparks: game.view.sparks.active, dust: game.view.smoke.active,
+        shake: +(game.view as unknown as { trauma: number }).trauma.toFixed(3),
+        camX: +game.stage.camera.position.x.toFixed(3),
+        gate: game.view.gateLabel, gateAhead: w.gateD >= 0 ? +(w.gateD - w.dist).toFixed(1) : -1,
       };
+    },
+    /**
+     * The height cues drawn this frame, in CSS pixels: every obstacle frame (which height, where on screen),
+     * the ring around the pilot and the three rails. Tests read the screenshot at these places.
+     */
+    heights(): Record<string, unknown> {
+      const cam = game.stage.camera, v = game.view;
+      const W = window.innerWidth, H = window.innerHeight;
+      const p = new THREE.Vector3();
+      const at = (x: number, y: number, z: number): { x: number; y: number } => {
+        p.set(x, y, z).project(cam);
+        return { x: +((p.x * 0.5 + 0.5) * W).toFixed(1), y: +((-p.y * 0.5 + 0.5) * H).toFixed(1) };
+      };
+      v.marks.record = true;
+      const d = v.marks.drawn;
+      const marks = [];
+      for (let i = 0; i + 7 < d.length; i += 8) {
+        const [x, y, z, hw, hh, row, k, rot] = d.slice(i, i + 8);
+        const a = at(x - hw, y + hh, z), b = at(x + hw, y - hh, z);
+        marks.push({ row, z: +z.toFixed(1), strength: +k.toFixed(2), rot: +rot.toFixed(3), x0: a.x, y0: a.y, x1: b.x, y1: b.y, wx: +x.toFixed(2), wy: +y.toFixed(2), hw: +hw.toFixed(2), hh: +hh.toFixed(2) });
+      }
+      const rp = v.ring.mesh.position;
+      const c = at(rp.x, rp.y, rp.z), e = at(rp.x + 0.627, rp.y, rp.z);
+      // points along each rail (both sides), from near to far
+      const rails = [0, 1, 2].map((row) => ({
+        row,
+        pts: [-5, -7, -9, -12, -15, -19, -24, -30, -38, -48].flatMap((z) => [at(-RAIL_X, ROW_Y[row], z), at(RAIL_X, ROW_Y[row], z)]),
+      }));
+      const sv = v as unknown as { sight: THREE.Mesh; sightX: THREE.Mesh };
+      const sm = sv.sight.material as THREE.MeshBasicMaterial, sp = sv.sight.position;
+      const sc = at(sp.x, sp.y, sp.z), se = at(sp.x + 0.875 * sv.sight.scale.x, sp.y, sp.z);
+      return {
+        W, H, row: game.world.row, lane: game.world.lane, colors: ROW_CSS,
+        ring: { visible: v.ring.mesh.visible, color: v.ring.shown, x: c.x, y: c.y, r: +(e.x - c.x).toFixed(1) },
+        sight: {
+          visible: sv.sight.visible, color: '#' + sm.color.getHexString(THREE.SRGBColorSpace), opacity: +sm.opacity.toFixed(2),
+          blocked: sv.sightX.visible, cross: '#' + (sv.sightX.material as THREE.MeshBasicMaterial).color.getHexString(THREE.SRGBColorSpace),
+          x: sc.x, y: sc.y, half: +(se.x - sc.x).toFixed(1), z: +sp.z.toFixed(1),
+        },
+        marks, rails, recording: true,
+      };
+    },
+    /**
+     * Tests: draw the same frame again with the height cues hidden (all of them, or one kind), then with
+     * `on` put them back. Comparing the two pictures shows exactly what a cue adds to the screen.
+     */
+    cues(on: boolean, only?: 'marks' | 'rails' | 'ring' | 'sight'): void {
+      const v = game.view;
+      const sv = v as unknown as { sight: THREE.Mesh; sightX: THREE.Mesh };
+      if (!on) {
+        const all: Record<string, THREE.Object3D[]> = { marks: [v.marks.mesh], rails: [v.rails.mesh], ring: [v.ring.mesh], sight: [sv.sight, sv.sightX] };
+        const list = only ? all[only] : Object.values(all).flat();
+        if (!cueWas) cueWas = list.map((m) => [m, m.visible] as [THREE.Object3D, boolean]);
+        for (const m of list) m.visible = false;
+      } else if (cueWas) {
+        for (const [m, vis] of cueWas) m.visible = vis;
+        cueWas = null;
+      }
+      game.stage.render();
     },
   };
   (window as unknown as { __jf: typeof api }).__jf = api;

@@ -11,6 +11,7 @@ export const DIR_DOWN = 3;
 
 export const CAUGHT_CRASH = 0;
 export const CAUGHT_STUMBLE = 1;
+export const CAUGHT_WALL = 2; // bumped the building wall while Aryan was already close
 
 const MAX_EVENTS = 48;
 
@@ -41,6 +42,9 @@ export class World {
   lockT = 0;
   private buf = [0, 0, 0, 0];
   private bufN = 0;
+  /** When the last sideways move began, and which way: tells a deliberate swipe at the wall from a double swipe. */
+  private sideT = -99;
+  private sideDir = -1;
 
   // ---- run
   alive = true;
@@ -57,6 +61,7 @@ export class World {
   private lastNearT = -99;
   smashCount = 0;
   stumbleCount = 0;
+  wallBumps = 0;
   caughtReason = CAUGHT_CRASH;
 
   // ---- power-ups
@@ -112,7 +117,7 @@ export class World {
     this.dropEntities();
     this.alive = false; this.started = false;
     this.px = 0; this.py = 0; this.vx = 0; this.vy = 0; this.lane = 1; this.row = 1;
-    this.moveT = 1; this.lockT = 0; this.bufN = 0;
+    this.moveT = 1; this.lockT = 0; this.bufN = 0; this.sideT = -99; this.sideDir = -1;
     this.speed = CFG.V0; this.baseSpeed = CFG.V0;
     this.boostT = 0; this.boostK = 0; this.shield = false; this.mercyT = 0;
     this.chaserClose = false; this.closeT = 0; this.chaserGap = CFG.CHASER_FAR;
@@ -130,11 +135,12 @@ export class World {
     this.lane = 1; this.row = 1; this.prevLane = 1; this.prevRow = 1;
     this.px = 0; this.py = 0; this.vx = 0; this.vy = 0;
     this.fromX = 0; this.fromY = 0; this.toX = 0; this.toY = 0; this.moveT = 1; this.moveDur = CFG.MOVE_TIME;
-    this.lockT = 0; this.bufN = 0;
+    this.lockT = 0; this.bufN = 0; this.sideT = -99; this.sideDir = -1;
     this.alive = true; this.started = true;
     this.time = 0; this.dist = 0; this.speed = CFG.V0; this.baseSpeed = CFG.V0;
     this.score = 0; this.coinCount = 0; this.mult = 1;
     this.nearCount = 0; this.nearStreak = 0; this.lastNearT = -99; this.smashCount = 0; this.stumbleCount = 0;
+    this.wallBumps = 0; this.caughtReason = CAUGHT_CRASH;
     this.boostT = 0; this.boostK = 0; this.shield = false; this.mercyT = 0;
     this.chaserClose = false; this.closeT = 0; this.chaserGap = CFG.CHASER_FAR;
     this.gateD = -1; this.beatAryan = false;
@@ -164,15 +170,31 @@ export class World {
       if (this.bufN < CFG.INPUT_BUFFER) this.buf[this.bufN++] = dir;
       return;
     }
-    this.applyMove(dir);
+    this.applyMove(dir, false);
   }
 
-  private applyMove(dir: number): void {
+  /** `buffered`: the swipe was made during an input lock and is being replayed now. */
+  private applyMove(dir: number, buffered: boolean): void {
     const nl = this.lane + (dir === DIR_LEFT ? -1 : dir === DIR_RIGHT ? 1 : 0);
     const nr = this.row + (dir === DIR_UP ? 1 : dir === DIR_DOWN ? -1 : 0);
-    if (nl < 0 || nl > 2 || nr < 0 || nr > 2) {
+    if (nr < 0 || nr > 2) {
+      // nothing above the top height or below the lowest one: a tiny bounce, no harm done
       this.emit(E.Bump, this.px, this.py, 0, dir);
       return;
+    }
+    if (nl < 0 || nl > 2) {
+      // past the side of the grid: that is the building wall. Only a deliberate swipe counts:
+      //  - not a swipe replayed from the input buffer (you made it before you could see where you ended up),
+      //  - not the second half of a quick double swipe (the first half is still carrying you to the edge lane),
+      //  - not during mercy frames or a boost (nothing can hurt you then).
+      const doubleSwipe = dir === this.sideDir && this.time - this.sideT < CFG.WALL_GRACE;
+      if (buffered || doubleSwipe || this.invincible) this.emit(E.Bump, this.px, this.py, 0, dir);
+      else this.wallBump(dir);
+      return;
+    }
+    if (nl !== this.lane) {
+      this.sideT = this.time;
+      this.sideDir = dir;
     }
     this.prevLane = this.lane;
     this.prevRow = this.row;
@@ -185,6 +207,30 @@ export class World {
     this.moveT = 0;
     this.moveDur = CFG.MOVE_TIME;
     this.emit(E.Move, this.px, this.py, 0, dir);
+  }
+
+  /** Hit the building wall: a stumble like any other (the shield takes it; a second one while Aryan is close ends the run). */
+  private wallBump(dir: number): void {
+    this.wallBumps++;
+    this.stumbleCount++;
+    this.lockT = CFG.STUMBLE_LOCK; // bouncing off: swipes made now are held for a moment, then replayed
+    if (this.shield) {
+      this.shield = false;
+      this.mercyT = CFG.MERCY_SHIELD;
+      this.emit(E.WallBump, this.px, this.py, 0, dir, 1);
+      this.emit(E.ShieldBreak, this.px, this.py);
+      return;
+    }
+    this.emit(E.WallBump, this.px, this.py, 0, dir, 0);
+    if (this.chaserClose) {
+      this.caught(CAUGHT_WALL, -1);
+      return;
+    }
+    this.mercyT = CFG.MERCY_STUMBLE;
+    this.chaserClose = true;
+    this.closeT = CFG.CLOSE_TIME;
+    this.emit(E.Stumble, this.px, this.py, 0, -1, 0);
+    this.emit(E.ChaserClose);
   }
 
   // ------------------------------------------------------------------ stepping
@@ -269,7 +315,7 @@ export class World {
       if (this.lockT <= 0) {
         const n = this.bufN;
         this.bufN = 0;
-        for (let i = 0; i < n; i++) this.applyMove(this.buf[i]);
+        for (let i = 0; i < n && this.alive; i++) this.applyMove(this.buf[i], true);
       }
     }
   }
@@ -439,7 +485,7 @@ export class World {
         this.emit(E.ShieldBreak, this.px, this.py);
         return;
       }
-      this.caught(CAUGHT_CRASH, o);
+      this.caught(CAUGHT_CRASH, o.kind);
       return;
     }
 
@@ -466,7 +512,7 @@ export class World {
       return;
     }
     if (this.chaserClose) {
-      this.caught(CAUGHT_STUMBLE, o);
+      this.caught(CAUGHT_STUMBLE, o.kind);
       return;
     }
     this.mercyT = CFG.MERCY_STUMBLE;
@@ -496,11 +542,12 @@ export class World {
     this.emit(E.Near, o.cx, o.cy, 0, pts, this.nearStreak);
   }
 
-  private caught(reason: number, o: Ob): void {
+  /** `kind`: the obstacle type that did it, or -1 for the wall. */
+  private caught(reason: number, kind: number): void {
     this.alive = false;
     this.caughtReason = reason;
     this.boostT = 0;
-    this.emit(E.Crash, this.px, this.py, 0, o.kind, reason);
+    this.emit(E.Crash, this.px, this.py, 0, kind, reason);
     this.emit(E.Caught, this.px, this.py, 0, reason);
   }
 
@@ -581,16 +628,17 @@ export class World {
 
   private updateGate(): void {
     if (this.aryanBest <= 0 || this.beatAryan) return;
+    const target = this.aryanBest + 1; // beating him means scoring MORE than his best
     if (this.gateD < 0) {
       // place the "ARYAN'S BEST" banner where the score will cross it
-      const need = this.aryanBest - this.score;
+      const need = target - this.score;
       if (need <= 170 * this.mult) {
         let ahead = need / this.mult;
         if (ahead < 75) ahead = 75;
         this.gateD = this.dist + ahead;
         this.emit(E.GateSpawn, 0, 0, 0, this.gateD);
       }
-    } else if (this.dist >= this.gateD && this.score >= this.aryanBest) {
+    } else if (this.dist >= this.gateD && this.score >= target) {
       this.beatAryan = true;
       this.emit(E.BeatAryan);
     }

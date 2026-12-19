@@ -10,6 +10,10 @@ export const CFG = {
   BOUNCE_TIME: 0.11,
   STUMBLE_LOCK: 0.1, // input lock after a stumble (inputs are buffered)
   INPUT_BUFFER: 2,
+  // Wall bump: a swipe past the left / right edge of the grid hits the building wall and counts as a stumble.
+  // Only a deliberate swipe does: one that arrives this soon after a sideways move began is the second half
+  // of a quick double swipe, and is forgiven. Buffered inputs and swipes during mercy frames never bump.
+  WALL_GRACE: 0.25,
 
   // --- speed (function of distance, so a seed fully defines a course)
   V0: 25,
@@ -74,13 +78,26 @@ export const CFG = {
 } as const;
 
 /**
- * Aryan's best: the score to beat, shown on the start screen and as the banner you fly through.
+ * Aryan's best: the score to beat. Shown on the start screen, in the HUD and on the banner you fly through.
+ * "YOU BEAT ARYAN" needs a score above this number (9,218 or more).
  *
- * ARYAN: put YOUR OWN real best score here, then run `npm run deploy`.
- * 0 means "not set yet": the start screen shows "—" and "Aryan hasn't played yet", there is no banner
- * in the sky and no "YOU BEAT ARYAN" celebration. Never put a bot's or a test's score here.
+ * ARYAN: when you set a new record, put YOUR OWN real score here, then run `npm run deploy`.
+ * Never put a bot's or a test's score here.
  */
-export const ARYAN_BEST = 0;
+export const ARYAN_BEST = 9217;
+
+/**
+ * Version of the course itself. A challenge link carries the seed of a course, so the friend flies exactly
+ * the same sky. Bump this whenever a change alters what a seed generates or how a run is scored (patterns,
+ * speeds, spacing, points): links made for an older course are then ignored instead of comparing scores
+ * from two different courses.
+ */
+export const COURSE_VERSION = 1;
+
+/** The three heights. Row 0 = LOW, 1 = MID, 2 = TOP. One colour each, used by every height cue in the game. */
+export const ROW_NAMES = ['LOW', 'MID', 'TOP'] as const;
+export const ROW_COLORS = [0xff7a1a, 0xfff2a6, 0x2fdcff] as const;
+export const ROW_CSS = ['#ff7a1a', '#fff2a6', '#2fdcff'] as const;
 
 export const GAME_URL_FALLBACK = 'https://github.com/';
 export const CREDIT_URL = 'https://instagram.com/thearyanpunj';

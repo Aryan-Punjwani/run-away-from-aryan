@@ -393,7 +393,7 @@ export function pickupGeometries(): PickupModels {
   const shIn: [number, number][] = sh.map(([x, y]) => [x * 0.62, y * 0.62 - 0.01]);
   return {
     boost: merge([extrude(bolt, 0.16, 0xffe14a), extrude(bolt.map(([x, y]) => [x * 0.6, y * 0.6] as [number, number]), 0.2, 0xffffff)]),
-    shield: merge([extrude(sh, 0.14, 0x2f8dff), extrude(shIn, 0.18, 0xd8f0ff)]),
+    shield: merge([extrude(sh, 0.14, 0x7a4dff), extrude(shIn, 0.18, 0xece2ff)]), // violet (cyan is the colour of the top height)
     ring: part(new THREE.TorusGeometry(0.66, 0.05, 5, 20), 0xffffff),
   };
 }
@@ -401,7 +401,7 @@ export function pickupGeometries(): PickupModels {
 /** Bubble shown around the player while shielded. */
 export function shieldBubble(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(0x66d9ff) }, uPulse: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color(0xb794ff) }, uPulse: { value: 0 } },
     vertexShader: /* glsl */ `
       varying float vF;
       void main() {

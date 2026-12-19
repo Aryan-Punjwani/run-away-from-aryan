@@ -1,9 +1,10 @@
 // DOM overlay: start screen, HUD, pause, game over, pops. The markup lives in index.html.
 
-import { CFG } from '../config';
+import { CFG, ROW_CSS } from '../config';
+import { NAME_MAX, cleanName, displayName, isRude, nameLength } from '../core/challenge';
 import { prettyDate } from '../core/daily';
 import { KIND_NAMES } from '../sim/types';
-import { CAUGHT_STUMBLE, World } from '../sim/world';
+import { CAUGHT_STUMBLE, CAUGHT_WALL, World } from '../sim/world';
 
 export type Mode = 'daily' | 'endless';
 
@@ -16,6 +17,16 @@ export interface UICallbacks {
   home(): void;
   mute(): void;
   share(): void;
+  /** "CHALLENGE A FRIEND" / "SEND IT BACK" on the game-over card. */
+  challenge(): void;
+  /** The ✕ on the start screen's challenge banner: play the normal game instead. */
+  dismissChallenge(): void;
+}
+
+/** Somebody's score on the same course: the friend whose link opened the game. */
+export interface Rival {
+  name: string; // already cleaned for display
+  score: number;
 }
 
 export interface OverData {
@@ -30,6 +41,8 @@ export interface OverData {
   dateKey: string;
   kind: number;
   reason: number;
+  /** The friend this run was played against (a challenge run), or null. */
+  rival: Rival | null;
 }
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -99,6 +112,13 @@ export class UI {
   private lastShield = false;
   private lastClose = false;
   private lastTarget = -1;
+  private lastAlt = -1;
+  private altEls = [$('alt-0'), $('alt-1'), $('alt-2')];
+  private rivalEl = $('rival');
+  private rival: Rival | null = null;
+  private lastRival = -1;
+  private coarse = false;
+  private nickDone: ((name: string | null) => void) | null = null;
   private lastVig = -1;
   private flashV = 0;
   private frame = 0;
@@ -146,6 +166,12 @@ export class UI {
     on('btn-mute2', () => cb.mute());
     on('btn-share', () => cb.share());
     on('btn-share-close', () => $('share').classList.add('hidden'));
+    on('btn-challenge', () => cb.challenge());
+    on('ch-close', () => cb.dismissChallenge());
+    on('btn-link-close', () => $('link').classList.add('hidden'));
+    this.wireNick();
+    // the same three colours everywhere a height is shown
+    for (let r = 0; r < 3; r++) document.documentElement.style.setProperty(`--row${r}`, ROW_CSS[r]);
     // keep a finger resting on the HUD from scrolling or selecting anything
     for (const el of [this.pauseEl, this.over, $('share'), this.rotateEl]) {
       el.addEventListener('touchmove', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
@@ -155,7 +181,8 @@ export class UI {
     // and tablet), or there are touch points and no mouse/trackpad. A touchscreen laptop keeps the key hints.
     const mq = (q: string): boolean => !!window.matchMedia && window.matchMedia(q).matches;
     const coarse = mq('(pointer: coarse)') || ((navigator.maxTouchPoints || 0) > 0 && !mq('(pointer: fine)'));
-    $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE TO START';
+    this.coarse = coarse;
+    this.setStartLabel(false);
     $('hint-text').textContent = coarse ? 'SWIPE TO FLY' : 'ARROW KEYS OR WASD TO FLY';
     $('share-tip').textContent = coarse ? 'Press and hold the picture to save it, or just screenshot it.' : '';
   }
@@ -168,13 +195,30 @@ export class UI {
     }
   }
 
+  /** True on phones and tablets (the main pointer is a finger). */
+  get touch(): boolean {
+    return this.coarse;
+  }
+
+  private setStartLabel(challenge: boolean): void {
+    const text = challenge ? 'PLAY THE CHALLENGE' : this.coarse ? 'TAP TO START' : 'CLICK OR PRESS SPACE TO START';
+    $('start-text').textContent = text;
+    $('btn-start').classList.toggle('long', text.length > 20);
+  }
+
   // ---------------------------------------------------------------- menu
-  showMenu(mode: Mode, dateKey: string, yourBest: number): void {
-    const set = this.aryanBest > 0;
-    $('aryan-best').textContent = set ? fmt(this.aryanBest) : '—';
-    $('aryan-note').classList.toggle('hidden', set);
+  /** `rival`: set when the page was opened from a challenge link (the banner replaces the mode buttons). */
+  showMenu(mode: Mode, dateKey: string, yourBest: number, rival: Rival | null = null): void {
+    $('aryan-best').textContent = this.aryanBest > 0 ? fmt(this.aryanBest) : '—';
     $('daily-date').textContent = prettyDate(dateKey) + ' · same for everyone';
-    this.setMode(mode, yourBest);
+    $('challenge').classList.toggle('hidden', !rival);
+    $('modes').classList.toggle('hidden', !!rival);
+    if (rival) {
+      $('ch-name').textContent = rival.name;
+      $('ch-score').textContent = fmt(rival.score);
+    }
+    this.setStartLabel(!!rival);
+    this.setMode(rival ? 'endless' : mode, yourBest);
     this.menu.classList.remove('hidden');
     this.hud.classList.add('hidden');
     this.over.classList.add('hidden');
@@ -207,7 +251,8 @@ export class UI {
     this.faceZoomEl.classList.add('hidden');
     $('share').classList.add('hidden');
     this.hud.classList.remove('hidden');
-    this.lastScore = this.lastCoins = this.lastMult = this.lastMeter = this.lastBoost = this.lastTarget = -1;
+    this.lastScore = this.lastCoins = this.lastMult = this.lastMeter = this.lastBoost = this.lastTarget = this.lastAlt = this.lastRival = -1;
+    this.rivalEl.classList.toggle('hidden', !this.rival);
     this.lastShield = false;
     this.lastClose = false;
     this.boostEl.classList.add('hidden');
@@ -216,6 +261,11 @@ export class UI {
     this.hint.classList.toggle('hidden', !showHint);
     this.hintT = showHint ? 4.2 : 0;
     this.danger(0);
+  }
+
+  /** The friend's score to chase during this run (null = a normal run). Call before showHud(). */
+  setRival(r: Rival | null): void {
+    this.rival = r;
   }
 
   hideHud(): void {
@@ -300,6 +350,20 @@ export class UI {
     if (w.shield !== this.lastShield) {
       this.lastShield = w.shield;
       this.shieldEl.classList.toggle('hidden', !w.shield);
+    }
+    // altimeter: the lit segment is the height you are on (it follows the swipe at once, like the controls)
+    if (w.row !== this.lastAlt) {
+      this.lastAlt = w.row;
+      for (let r = 0; r < 3; r++) this.altEls[r].classList.toggle('on', r === w.row);
+    }
+    // the friend's score in a challenge run
+    if (this.rival) {
+      const ahead = sc > this.rival.score ? 1 : 0;
+      if (ahead !== this.lastRival) {
+        this.lastRival = ahead;
+        this.rivalEl.textContent = `${ahead ? '✓ ' : ''}${this.rival.name}: ${fmt(this.rival.score)}`;
+        this.rivalEl.classList.toggle('done', !!ahead);
+      }
     }
     // score to beat
     const tgt = w.beatAryan ? 1 : 0;
@@ -462,9 +526,11 @@ export class UI {
   showOver(d: OverData, now: number): void {
     this.hud.classList.add('hidden');
     this.danger(0);
-    $('over-cause').textContent = d.reason === CAUGHT_STUMBLE
-      ? (d.kind === 9 ? 'Lightning clipped you. Aryan caught up.' : `You clipped ${A_OR_AN[d.kind] ?? 'something'}. Aryan caught up.`)
-      : CRASH_LINES[d.kind] ?? 'You hit something. Aryan caught up.';
+    $('over-cause').textContent = d.reason === CAUGHT_WALL
+      ? 'You hit the wall. Aryan caught up.'
+      : d.reason === CAUGHT_STUMBLE
+        ? (d.kind === 9 ? 'Lightning clipped you. Aryan caught up.' : `You clipped ${A_OR_AN[d.kind] ?? 'something'}. Aryan caught up.`)
+        : CRASH_LINES[d.kind] ?? 'You hit something. Aryan caught up.';
     const badges = $('over-badges');
     badges.textContent = '';
     if (d.beatAryan) {
@@ -480,6 +546,20 @@ export class UI {
       badges.appendChild(b);
     }
     $('over-mode').textContent = d.mode === 'daily' ? `DAILY COURSE · ${prettyDate(d.dateKey, true).toUpperCase()}` : 'ENDLESS';
+    // challenge run: who won, and the button sends it back on the same course
+    const res = $('over-challenge');
+    res.classList.toggle('hidden', !d.rival);
+    $('over-mode').classList.toggle('hidden', !!d.rival);
+    if (d.rival) {
+      const diff = d.score - d.rival.score;
+      res.textContent = diff > 0 ? `YOU BEAT ${d.rival.name}! 🏆` : diff === 0 ? `A TIE WITH ${d.rival.name}!` : `${d.rival.name} wins by ${fmt(-diff)}`;
+      res.classList.toggle('win', diff > 0);
+      // restart its pop-in
+      res.style.animation = 'none';
+      void res.offsetWidth;
+      res.style.animation = '';
+    }
+    $('challenge-text').textContent = d.rival ? 'SEND IT BACK' : 'CHALLENGE A FRIEND';
     $('st-coins').textContent = fmt(d.coins);
     $('st-near').textContent = fmt(d.near);
     $('st-dist').textContent = fmt(d.dist);
@@ -531,6 +611,128 @@ export class UI {
   }
   get shareVisible(): boolean {
     return !$('share').classList.contains('hidden');
+  }
+
+  // ---------------------------------------------------------------- challenge: nickname + link
+  private wireNick(): void {
+    const input = $<HTMLInputElement>('nick-input'), note = $('nick-note'), form = $<HTMLFormElement>('nick-form');
+    const refresh = (): void => {
+      const name = cleanName(input.value);
+      const rude = !!name && isRude(name);
+      note.classList.toggle('bad', rude);
+      note.textContent = rude
+        ? "Let's keep it friendly. Try another one."
+        : name
+          ? `Your friend will see: ${name}`
+          : `Up to ${NAME_MAX} letters, numbers or emoji`;
+    };
+    input.addEventListener('input', (e) => {
+      // keep the field itself within the rules while typing (not in the middle of composing a character)
+      if (!(e as InputEvent).isComposing) {
+        const v = input.value;
+        let c = cleanName(v);
+        if (c && /\s$/.test(v) && nameLength(c) < NAME_MAX) c += ' '; // a space being typed before the next word
+        if (c !== v) input.value = c;
+      }
+      refresh();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.closeNick(null);
+      }
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const name = cleanName(input.value);
+      if (name && isRude(name)) {
+        refresh();
+        input.focus();
+        return;
+      }
+      this.closeNick(name);
+    });
+    $('nick-skip').addEventListener('click', (e) => {
+      e.preventDefault();
+      this.closeNick('');
+    });
+    // a tap outside the card closes the question without making a link
+    $('nick').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) this.closeNick(null);
+    });
+    $('link').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) $('link').classList.add('hidden');
+    });
+    $('link-box').addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') $('link').classList.add('hidden');
+    });
+    refresh();
+  }
+
+  private closeNick(name: string | null): void {
+    const done = this.nickDone;
+    this.nickDone = null;
+    $<HTMLInputElement>('nick-input').blur();
+    $('nick').classList.add('hidden');
+    done?.(name);
+  }
+
+  /**
+   * Ask for a nickname (the first challenge only). `done` gets the cleaned name, '' if the player
+   * skipped it, or null if they closed the question without wanting a link after all.
+   */
+  askName(current: string, done: (name: string | null) => void): void {
+    const input = $<HTMLInputElement>('nick-input');
+    input.value = cleanName(current);
+    input.dispatchEvent(new Event('input'));
+    this.nickDone = done;
+    $('nick').classList.remove('hidden');
+    // no auto-focus on phones: the keyboard would cover half the card before it has been read
+    if (!this.coarse) {
+      try { input.focus({ preventScroll: true }); } catch { /* not focusable yet */ }
+    }
+  }
+
+  /** The challenge link in a box the player can copy from (used when there is no share sheet). */
+  showLink(link: string, copied: boolean, sendBack: boolean, onCopy: () => void): void {
+    $('link-title').textContent = sendBack ? 'SEND IT BACK' : 'CHALLENGE A FRIEND';
+    this.linkStatus(copied);
+    const box = $<HTMLTextAreaElement>('link-box');
+    box.value = link;
+    box.onfocus = () => { try { box.select(); box.setSelectionRange(0, link.length); } catch { /* fine */ } };
+    $('btn-link-copy').onclick = (e) => {
+      e.preventDefault();
+      onCopy();
+    };
+    $('link').classList.remove('hidden');
+    // as tall as the link needs (a long nickname makes a longer link)
+    box.style.height = 'auto';
+    box.style.height = `${box.scrollHeight + 6}px`;
+  }
+
+  /** "Link copied ✅" only when the copy really happened. */
+  linkStatus(copied: boolean): void {
+    const st = $('link-status');
+    st.textContent = copied ? 'Link copied ✅' : 'Copy the link below';
+    st.classList.toggle('plain', !copied);
+  }
+
+  /** Any dialog that sits on top of the game-over card (keys must not restart the run behind it). */
+  get dialogOpen(): boolean {
+    return this.shareVisible || !$('nick').classList.contains('hidden') || !$('link').classList.contains('hidden');
+  }
+  get nickVisible(): boolean {
+    return !$('nick').classList.contains('hidden');
+  }
+  closeDialogs(): void {
+    $('share').classList.add('hidden');
+    $('link').classList.add('hidden');
+    if (this.nickVisible) this.closeNick(null);
+  }
+
+  /** How a friend's name is shown everywhere ("A friend" when they gave none). */
+  static rivalName(raw: string): string {
+    return displayName(raw);
   }
 
   toast(msg: string): void {

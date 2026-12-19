@@ -4,6 +4,7 @@ import './ui/style.css';
 import faceUrl from '../assets/aryan-face.png';
 import { GameAudio } from './audio/audio';
 import { ARYAN_BEST, CFG } from './config';
+import { Challenge, challengeFromLocation, challengeLink, challengeText, clearChallengeFromLocation, displayName } from './core/challenge';
 import { dailySeed, randomSeed, torontoDateKey } from './core/daily';
 import { bestFor, loadSave, persist, recordRun } from './core/storage';
 import { installDebug } from './debug';
@@ -13,8 +14,8 @@ import { Stage } from './render/stage';
 import { View } from './render/view';
 import { E, Evt, PICK_BOOST } from './sim/types';
 import { World } from './sim/world';
-import { Sharer, copyText } from './ui/share';
-import { Mode, OverData, UI } from './ui/ui';
+import { Sharer, copyText, gameUrl } from './ui/share';
+import { Mode, OverData, Rival, UI, fmt } from './ui/ui';
 
 export type State = 'loading' | 'menu' | 'playing' | 'paused' | 'resuming' | 'caught' | 'over';
 
@@ -36,6 +37,12 @@ export class Game {
   mode: Mode = 'endless';
   dateKey = torontoDateKey();
   seed = 0;
+  /** The challenge this page was opened with (…/?c=…), until the player dismisses it. Its course is the one flown. */
+  challenge: Challenge | null = null;
+  /** The friend the current run is played against (a challenge run), or null. */
+  rival: Rival | null = null;
+  /** How the current run is recorded: a challenge run counts as an endless run. */
+  private runMode: Mode = 'endless';
   /** Tests and footage: pin the next endless run to a seed. */
   forcedSeed: number | null = null;
   timeScale = 1;
@@ -61,6 +68,8 @@ export class Game {
     const canvas = document.getElementById('game') as HTMLCanvasElement;
     const save = loadSave();
     this.mode = save.mode;
+    // opened from a friend's challenge link? (a broken, edited or outdated one is ignored quietly)
+    this.challenge = challengeFromLocation();
 
     try {
       this.stage = new Stage(canvas);
@@ -95,6 +104,8 @@ export class Game {
       home: () => this.home(),
       mute: () => this.toggleMute(),
       share: () => void this.share(),
+      challenge: () => this.sendChallenge(),
+      dismissChallenge: () => this.dismissChallenge(),
     });
     this.ui.aryanBest = ARYAN_BEST;
     this.ui.setFace(this.face.url);
@@ -158,10 +169,30 @@ export class Game {
     this.view.setScene('menu');
     this.dateKey = torontoDateKey();
     this.ui.hideOver();
-    this.ui.showMenu(this.mode, this.dateKey, bestFor(this.mode, this.dateKey));
+    this.ui.closeDialogs();
+    this.showMenu();
     this.syncMenuBand();
     this.view.settleMenu();
     this.sharer.cancel();
+  }
+
+  private showMenu(): void {
+    const ch = this.challenge;
+    this.ui.showMenu(this.mode, this.dateKey, bestFor(ch ? 'endless' : this.mode, this.dateKey), ch ? { name: displayName(ch.name), score: ch.score } : null);
+  }
+
+  /** The ✕ on the challenge banner: forget the challenge and offer the normal game. */
+  dismissChallenge(): void {
+    if (!this.challenge) return;
+    this.challenge = null;
+    clearChallengeFromLocation();
+    this.audio.unlock();
+    this.audio.click();
+    if (this.state === 'menu') {
+      this.dateKey = torontoDateKey();
+      this.showMenu();
+      this.syncMenuBand();
+    }
   }
 
   private syncMenuBand(): void {
@@ -170,6 +201,7 @@ export class Game {
   }
 
   setMode(m: Mode): void {
+    if (this.challenge) return; // the mode buttons are hidden while a challenge is on
     this.mode = m;
     const s = loadSave();
     s.mode = m;
@@ -187,10 +219,18 @@ export class Game {
 
   startRun(): void {
     this.dateKey = torontoDateKey();
-    this.seed = this.mode === 'daily' ? dailySeed(this.dateKey) : this.forcedSeed ?? randomSeed();
+    const ch = this.challenge;
+    // a challenge is flown on the exact course it was set on: the seed travels in the link
+    this.runMode = ch ? 'endless' : this.mode;
+    this.seed = ch ? ch.seed : this.mode === 'daily' ? dailySeed(this.dateKey) : this.forcedSeed ?? randomSeed();
+    this.rival = ch ? { name: displayName(ch.name), score: ch.score } : null;
     this.world.reset(this.seed, ARYAN_BEST);
+    // whatever gesture started this run (a swipe, a tap) is spent: it must not also steer the pilot
+    this.input.swallow();
     this.view.onRunStart();
     this.view.setScene('play');
+    this.ui.closeDialogs();
+    this.ui.setRival(this.rival);
     this.ui.showHud(loadSave().runs < 2);
     this.state = 'playing';
     this.timeScale = 1;
@@ -260,6 +300,59 @@ export class Game {
     });
   }
 
+  // ------------------------------------------------------------------ challenge a friend
+  /** "CHALLENGE A FRIEND" / "SEND IT BACK": a link with this run's score, on this run's course. */
+  private sendChallenge(): void {
+    if (!this.last || this.state !== 'over') return;
+    this.audio.unlock();
+    this.audio.click();
+    const save = loadSave();
+    if (save.nickAsked) {
+      void this.shareChallenge();
+      return;
+    }
+    // the first time only: what should the friend see? (optional; kept on this device)
+    this.ui.askName(save.nick, (name) => {
+      if (name === null) return; // closed without answering: no link, and the question comes back next time
+      save.nick = name;
+      save.nickAsked = true;
+      persist();
+      void this.shareChallenge(); // still inside the tap on "create link", so the share sheet may open
+    });
+  }
+
+  /** The link for the run that just ended, and the message that goes with it. */
+  challengeMessage(): { link: string; text: string } | null {
+    if (!this.last) return null;
+    const nick = loadSave().nick;
+    const link = challengeLink(gameUrl(), { name: nick, score: this.last.score, seed: this.seed });
+    return { link, text: challengeText(displayName(nick), fmt(this.last.score), link) };
+  }
+
+  private async shareChallenge(): Promise<void> {
+    const msg = this.challengeMessage();
+    if (!msg) return;
+    const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+    if (typeof nav.share === 'function') {
+      try {
+        const payload: ShareData = { text: msg.text };
+        if (!nav.canShare || nav.canShare(payload)) {
+          await nav.share(payload);
+          return;
+        }
+      } catch (err) {
+        if (err && (err as DOMException).name === 'AbortError') return; // the player closed the share sheet
+      }
+    }
+    // no share sheet (most in-app browsers, many desktops): copy the link, and show it to copy by hand
+    const sendBack = !!this.last && !!this.last.rival;
+    const copied = await copyText(msg.link);
+    if (this.state !== 'over') return;
+    this.ui.showLink(msg.link, copied, sendBack, () => {
+      void copyText(msg.link).then((ok) => this.ui.linkStatus(ok));
+    });
+  }
+
   // ------------------------------------------------------------------ input
   private onMove(dir: number): void {
     if (this.state === 'playing') this.world.input(dir);
@@ -273,7 +366,7 @@ export class Game {
   }
 
   private onConfirm(): void {
-    if (this.ui.shareVisible) return;
+    if (this.ui.dialogOpen) return;
     if (this.state === 'menu') this.startFromGesture();
     else if (this.state === 'over') this.restart();
     else if (this.state === 'paused') this.resume();
@@ -281,6 +374,10 @@ export class Game {
   }
 
   private onPauseKey(): void {
+    if (this.ui.dialogOpen) {
+      this.ui.closeDialogs(); // Escape closes whatever is open on top of the game-over card
+      return;
+    }
     if (this.state === 'playing' || this.state === 'resuming') this.pause();
     else if (this.state === 'paused') this.resume();
   }
@@ -300,13 +397,16 @@ export class Game {
       try { navigator.vibrate([60, 40, 120]); } catch { /* not allowed */ }
     }
     const score = Math.floor(w.score);
-    const isBest = recordRun(this.mode, this.dateKey, score, w.coinCount, w.beatAryan);
+    // beating Aryan = finishing with more than his best (also if you were caught just before the banner)
+    const beat = w.beatAryan || (w.aryanBest > 0 && score > w.aryanBest);
+    const mode = this.runMode;
+    const isBest = recordRun(mode, this.dateKey, score, w.coinCount, beat);
     this.last = {
-      score, coins: w.coinCount, near: w.nearCount, dist: Math.floor(w.dist), best: bestFor(this.mode, this.dateKey),
-      isBest: isBest && score > 0, beatAryan: w.beatAryan, mode: this.mode, dateKey: this.dateKey,
-      kind: this.crashKind, reason: w.caughtReason,
+      score, coins: w.coinCount, near: w.nearCount, dist: Math.floor(w.dist), best: bestFor(mode, this.dateKey),
+      isBest: isBest && score > 0, beatAryan: beat, mode, dateKey: this.dateKey,
+      kind: this.crashKind, reason: w.caughtReason, rival: this.rival,
     };
-    this.sharer.prepare({ score, mode: this.mode, dateKey: this.dateKey, beatAryan: w.beatAryan, isBest: this.last.isBest }, 1700);
+    this.sharer.prepare({ score, mode, dateKey: this.dateKey, beatAryan: beat, isBest: this.last.isBest }, 1700);
   }
   private crashKind = 0;
 
@@ -342,6 +442,14 @@ export class Game {
         break;
       case E.Bump:
         audio.bump();
+        ui.hideHint();
+        break;
+      case E.WallBump:
+        audio.thud();
+        ui.hideHint();
+        if (navigator.vibrate) {
+          try { navigator.vibrate(70); } catch { /* not allowed */ }
+        }
         break;
       case E.Near: {
         audio.near(e.b);
@@ -351,9 +459,10 @@ export class Game {
         break;
       }
       case E.Stumble:
-        audio.stumble();
+        if (e.a >= 0) audio.stumble(); // (a wall bump has already made its thud)
         ui.flash(0.3);
-        ui.banner('ARYAN IS RIGHT BEHIND YOU!', 'red', "DON'T SLIP AGAIN", 1500);
+        if (e.a < 0) ui.banner('YOU HIT THE WALL!', 'red', 'ARYAN IS RIGHT BEHIND YOU', 1500);
+        else ui.banner('ARYAN IS RIGHT BEHIND YOU!', 'red', "DON'T SLIP AGAIN", 1500);
         if (navigator.vibrate) {
           try { navigator.vibrate(50); } catch { /* not allowed */ }
         }
@@ -373,7 +482,7 @@ export class Game {
         break;
       case E.Pickup:
         audio.pickup(e.a === PICK_BOOST);
-        ui.banner(e.a === PICK_BOOST ? 'SPEED BOOST!' : 'SHIELD!', e.a === PICK_BOOST ? 'gold' : 'cyan', e.a === PICK_BOOST ? 'SMASH THROUGH EVERYTHING' : 'BLOCKS ONE HIT', 1200);
+        ui.banner(e.a === PICK_BOOST ? 'SPEED BOOST!' : 'SHIELD!', e.a === PICK_BOOST ? 'gold' : 'violet', e.a === PICK_BOOST ? 'SMASH THROUGH EVERYTHING' : 'BLOCKS ONE HIT', 1200);
         break;
       case E.BoostEnd:
         audio.boostEnd();
@@ -504,6 +613,8 @@ export class Game {
 
   /** Phones held sideways get a "rotate" card; laptops and tablets play in landscape. */
   private checkRotate(): void {
+    // (not while the nickname field is open: the on-screen keyboard makes the page short and wide)
+    if (this.ui.nickVisible) return;
     const coarse = window.matchMedia ? window.matchMedia('(pointer: coarse)').matches : false;
     const rot = coarse && window.innerWidth > window.innerHeight && window.innerHeight < 520;
     if (rot === this.rotated) return;

@@ -12,6 +12,10 @@ export interface SaveData {
   muted: boolean;
   mode: 'daily' | 'endless';
   beatAryan: boolean;
+  /** Nickname for challenge links ('' = none: shown as "A friend"). Never leaves the device except inside a link the player shares. */
+  nick: string;
+  /** The nickname question is asked once, the first time a challenge is made. */
+  nickAsked: boolean;
 }
 
 const DEFAULTS: SaveData = {
@@ -23,6 +27,8 @@ const DEFAULTS: SaveData = {
   muted: false,
   mode: 'endless',
   beatAryan: false,
+  nick: '',
+  nickAsked: false,
 };
 
 let cache: SaveData | null = null;
@@ -52,6 +58,8 @@ export function loadSave(): SaveData {
   data.runs = Math.max(0, Math.floor(Number(data.runs) || 0));
   data.muted = !!data.muted;
   data.mode = data.mode === 'daily' ? 'daily' : 'endless';
+  data.nick = typeof data.nick === 'string' ? data.nick.slice(0, 80) : '';
+  data.nickAsked = !!data.nickAsked;
   cache = data;
   return data;
 }

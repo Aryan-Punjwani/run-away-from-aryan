@@ -141,10 +141,11 @@ export const E = {
   GateSpawn: 13,
   Mult: 14,
   Move: 15,
-  Bump: 16, // swiped into the edge of the grid
+  Bump: 16, // harmless nudge: swiped up at the top / down at the bottom, or a forgiven swipe at a side wall (a = dir)
   Caught: 17,
   Warn: 18, // storm warning begins
   ChaserClose: 19,
+  WallBump: 20, // swiped past the left / right edge: hit the building wall (a = dir, b = 1 if a shield took it)
 } as const;
 
 export interface Evt {

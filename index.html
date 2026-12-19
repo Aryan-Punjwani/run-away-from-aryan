@@ -78,17 +78,26 @@
             <div id="mult" class="pill">×1</div>
             <div id="coins" class="pill"><span class="coin"></span><span id="coin-count">0</span></div>
           </div>
-          <div id="target"></div>
+          <div id="hud-goals">
+            <div id="rival" class="hidden"></div>
+            <div id="target"></div>
+          </div>
+          <div id="powers">
+            <div id="pw-boost" class="power hidden"><span class="pw-ico">⚡</span><span class="pw-name">BOOST</span><span class="pw-bar"><i id="pw-boost-bar"></i></span></div>
+            <div id="pw-shield" class="power hidden"><span class="pw-ico">🛡️</span><span class="pw-name">SHIELD</span></div>
+          </div>
+        </div>
+        <!-- which of the three heights you are on -->
+        <div id="alt" role="img" aria-label="Your height">
+          <span id="alt-2">TOP</span>
+          <span id="alt-1">MID</span>
+          <span id="alt-0">LOW</span>
         </div>
         <div id="meter" aria-label="How close Aryan is">
           <div id="meter-track"><div id="meter-fill"></div></div>
           <div id="meter-face"><img alt="" draggable="false" /></div>
           <div id="meter-you"></div>
           <div id="meter-label">ARYAN</div>
-        </div>
-        <div id="powers">
-          <div id="pw-boost" class="power hidden"><span class="pw-ico">⚡</span><span class="pw-name">BOOST</span><span class="pw-bar"><i id="pw-boost-bar"></i></span></div>
-          <div id="pw-shield" class="power hidden"><span class="pw-ico">🛡️</span><span class="pw-name">SHIELD</span></div>
         </div>
         <div id="hint" class="hidden">
           <div class="hint-arrows"><span>↑</span><div><span>←</span><span>→</span></div><span>↓</span></div>
@@ -114,14 +123,19 @@
         </div>
         <div id="menu-bottom">
           <div id="bests">
-            <div class="best aryan"><img id="best-face" alt="" draggable="false" /><div><small>ARYAN'S BEST</small><b id="aryan-best">—</b><em id="aryan-note" class="hidden">Aryan hasn't played yet</em></div></div>
+            <div class="best aryan"><img id="best-face" alt="" draggable="false" /><div><small>ARYAN'S BEST</small><b id="aryan-best"></b></div></div>
             <div class="best you"><div><small id="your-best-label">YOUR BEST</small><b id="your-best">0</b></div></div>
+          </div>
+          <!-- shown instead of the mode buttons when the page was opened from a challenge link -->
+          <div id="challenge" class="hidden">
+            <p id="ch-line"><b id="ch-name"></b> challenged you: <span class="ch-beat">beat <b id="ch-score"></b></span></p>
+            <button id="ch-close" aria-label="Skip the challenge and play the normal game">✕</button>
           </div>
           <div id="modes" role="group" aria-label="Game mode">
             <button id="mode-daily" class="mode"><b>DAILY COURSE</b><small id="daily-date">Today</small></button>
             <button id="mode-endless" class="mode"><b>ENDLESS</b><small>New sky every run</small></button>
           </div>
-          <button id="btn-start" class="start"><span id="start-text">SWIPE TO START</span></button>
+          <button id="btn-start" class="start"><span id="start-text">TAP TO START</span></button>
           <a id="credit-menu" class="credit" href="https://instagram.com/thearyanpunj" target="_blank" rel="noopener">Made by <b>@thearyanpunj</b> with&nbsp;AI&nbsp;— follow&nbsp;for the&nbsp;next&nbsp;game</a>
         </div>
       </div>
@@ -151,6 +165,7 @@
           <p id="over-cause"></p>
           <div id="over-badges"></div>
           <div id="over-score">0</div>
+          <div id="over-challenge" class="hidden"></div>
           <div id="over-mode"></div>
           <div id="over-stats">
             <div><b id="st-coins">0</b><small>COINS</small></div>
@@ -158,7 +173,10 @@
             <div><b id="st-dist">0</b><small>METRES</small></div>
             <div><b id="st-best">0</b><small>BEST</small></div>
           </div>
-          <button id="btn-again" class="btn primary big">PLAY AGAIN</button>
+          <div class="row main-row">
+            <button id="btn-again" class="btn primary big">PLAY AGAIN</button>
+            <button id="btn-challenge" class="btn big rival"><span id="challenge-text">CHALLENGE A FRIEND</span></button>
+          </div>
           <div class="row">
             <button id="btn-share" class="btn">SHARE YOUR SCORE</button>
             <button id="btn-home2" class="btn small" aria-label="Home">HOME</button>
@@ -179,6 +197,32 @@
             <button id="btn-copy" class="btn">COPY TEXT</button>
           </div>
           <button id="btn-share-close" class="btn ghost">CLOSE</button>
+        </div>
+      </div>
+
+      <!-- challenge: nickname (asked once) -->
+      <div id="nick" class="overlay hidden">
+        <form id="nick-form" class="card nick-card" autocomplete="off" novalidate>
+          <h2>CHALLENGE A FRIEND</h2>
+          <p class="dlg-tip">What should your friend see? A nickname is optional and stays on this device.</p>
+          <input id="nick-input" type="text" inputmode="text" maxlength="60" placeholder="Nickname (optional)" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Nickname, up to 12 characters" />
+          <p id="nick-note" class="dlg-note">Up to 12 letters, numbers or emoji</p>
+          <button id="nick-ok" class="btn primary" type="submit">CREATE LINK</button>
+          <button id="nick-skip" class="btn ghost" type="button">SKIP</button>
+        </form>
+      </div>
+
+      <!-- challenge: the link, when the phone's share sheet is not available -->
+      <div id="link" class="overlay hidden">
+        <div class="card link-card">
+          <h2 id="link-title">CHALLENGE A FRIEND</h2>
+          <p id="link-status" class="link-status" role="status"></p>
+          <p class="dlg-tip">Send this link to a friend. They fly the exact same course.</p>
+          <textarea id="link-box" readonly rows="3" spellcheck="false" aria-label="Challenge link"></textarea>
+          <div class="row">
+            <button id="btn-link-copy" class="btn primary">COPY LINK</button>
+            <button id="btn-link-close" class="btn">DONE</button>
+          </div>
         </div>
       </div>
 

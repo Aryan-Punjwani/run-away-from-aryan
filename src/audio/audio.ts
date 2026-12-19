@@ -635,6 +635,16 @@ export class GameAudio {
     this.tone('sine', 140, 90, 0, 0.07, 0.12);
   }
 
+  /** Shoulder into the building wall: a heavy, dull thud with a little grit (mid body so phones play it). */
+  thud(): void {
+    if (!this.ok()) return;
+    this.tone('sine', 150, 42, 0, 0.3, 0.6, 0.003);
+    this.tone('triangle', 96, 60, 0, 0.2, 0.34, 0.003);
+    this.tone('square', 310, 120, 0, 0.09, 0.13, 0.002, 1100);
+    this.burst('lowpass', 950, 160, 0.8, 0, 0.2, 0.5, 0.003);
+    this.burst('bandpass', 2600, 900, 1.4, 0.015, 0.16, 0.14, 0.004); // grit: bits of wall coming off
+  }
+
   near(streak: number): void {
     if (!this.ok()) return;
     this.burst('bandpass', 500, 3600, 2.2, 0, 0.2, 0.3, 0.05);
