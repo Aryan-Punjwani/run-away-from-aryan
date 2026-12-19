@@ -1,5 +1,10 @@
 // Input: swipes (detected while the finger is still moving), keyboard and mouse drags.
 // One swipe = one step. A single touch can chain moves by changing direction (e.g. left, then up).
+//
+// Touches are followed wherever they begin, not only on the game canvas: a swipe that starts on a
+// button, a score box or the title is still a swipe (that is how "swipe anywhere" starts a run).
+// A touch that begins on a button and does not turn into a swipe is left alone, so the button gets
+// its tap as usual. Text fields are never touched: typing and selecting work as in any page.
 
 import { DIR_DOWN, DIR_LEFT, DIR_RIGHT, DIR_UP } from './sim/world';
 
@@ -13,20 +18,35 @@ export interface InputHandlers {
 
 interface Track {
   id: number;
+  sx: number; // where the touch began
+  sy: number;
   ax: number; // anchor
   ay: number;
   last: number; // last direction fired by this touch (-1 = none)
-  moved: boolean;
+  moved: boolean; // fired at least one swipe
+  far: number; // furthest it got from where it began (px)
+  control: Element | null; // the button / link it began on, or null on the game surface
+  dead: boolean; // swallowed: ignore it until the finger lifts
+  t0: number; // when it began (ms)
 }
+
+/** Finger travel below this is a clean tap: the browser's own click is trusted with it. */
+const TAP_SLOP = 8;
+/** A press held longer than this is pressed here on release: browsers treat it as a long press and may send no click. */
+const LONG_PRESS_MS = 320;
+/** After a button was pressed here (or swiped across), the click the browser may still send for it is dropped for this long. */
+const CLICK_GUARD_MS = 450;
 
 export class Input {
   private h: InputHandlers;
   private el: HTMLElement;
   private tracks: Track[] = [];
   private pool: Track[] = [];
-  private threshold = 22;
+  threshold = 22;
   private mouseDown = false;
-  private mouse: Track = { id: -1, ax: 0, ay: 0, last: -1, moved: false };
+  private mouse: Track = { id: -1, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0 };
+  private guardUntil = 0;
+  private guardEl: Element | null = null;
   enabled = true;
   /** For tests and tuning notes. */
   swipes = 0;
@@ -37,10 +57,11 @@ export class Input {
     this.resize();
 
     const opt: AddEventListenerOptions = { passive: false };
-    el.addEventListener('touchstart', this.onTouchStart, opt);
-    el.addEventListener('touchmove', this.onTouchMove, opt);
-    el.addEventListener('touchend', this.onTouchEnd, opt);
-    el.addEventListener('touchcancel', this.onTouchEnd, opt);
+    document.addEventListener('touchstart', this.onTouchStart, opt);
+    document.addEventListener('touchmove', this.onTouchMove, opt);
+    document.addEventListener('touchend', this.onTouchEnd, opt);
+    document.addEventListener('touchcancel', this.onTouchEnd, opt);
+    document.addEventListener('click', this.onClickCapture, true);
     el.addEventListener('mousedown', this.onMouseDown);
     window.addEventListener('mousemove', this.onMouseMove);
     window.addEventListener('mouseup', this.onMouseUp);
@@ -53,15 +74,10 @@ export class Input {
     document.addEventListener('gestureend', stop, opt);
     document.addEventListener('dblclick', stop, opt);
     document.addEventListener('contextmenu', (e) => {
-      // the one place a long press is useful: saving the score card picture, or copying its text
-      const t = e.target as HTMLElement | null;
-      if (t && (t.id === 'share-img' || t.id === 'share-text')) return;
+      // the places a long press is useful: saving the score card picture, copying text or a link, typing
+      if (this.isNative(e.target)) return;
       e.preventDefault();
     });
-    document.addEventListener('touchmove', (e) => {
-      // allow nothing to pan the document (text in the share dialog can still be selected with a long press)
-      if (e.cancelable) e.preventDefault();
-    }, opt);
     window.addEventListener('wheel', stop, opt);
   }
 
@@ -71,14 +87,41 @@ export class Input {
     this.threshold = Math.max(16, Math.min(30, s * 0.056));
   }
 
-  private alloc(id: number, x: number, y: number): Track {
-    const t = this.pool.pop() ?? { id: 0, ax: 0, ay: 0, last: -1, moved: false };
-    t.id = id; t.ax = x; t.ay = y; t.last = -1; t.moved = false;
+  /**
+   * Forget every finger (and mouse button) that is down right now. Called when a gesture starts a run:
+   * the rest of that same gesture must not also steer the pilot.
+   */
+  swallow(): void {
+    for (const t of this.tracks) t.dead = true;
+    this.mouse.dead = true;
+  }
+
+  /** Text fields and selectable text: the browser handles these touches by itself. */
+  private isNative(target: EventTarget | null): boolean {
+    const t = target as Element | null;
+    if (!t || typeof t.closest !== 'function') return false;
+    return !!t.closest('input, textarea, select, [contenteditable], #share-img, #share-text');
+  }
+
+  /** The button or link a touch began on (their taps are theirs), or null for the game surface. */
+  private controlOf(target: EventTarget | null): Element | null {
+    const t = target as Element | null;
+    if (!t || typeof t.closest !== 'function') return null;
+    return t.closest('button, a, .overlay, #rotate');
+  }
+
+  private alloc(id: number, x: number, y: number, control: Element | null): Track {
+    const t = this.pool.pop() ?? { id: 0, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0 };
+    t.id = id; t.sx = x; t.sy = y; t.ax = x; t.ay = y; t.last = -1; t.moved = false; t.far = 0; t.control = control; t.dead = false;
+    t.t0 = performance.now();
     return t;
   }
 
   /** Shared swipe logic for touches and mouse drags. */
   private feed(t: Track, x: number, y: number): void {
+    if (t.dead) return;
+    const far = Math.max(Math.abs(x - t.sx), Math.abs(y - t.sy));
+    if (far > t.far) t.far = far;
     const dx = x - t.ax, dy = y - t.ay;
     const adx = Math.abs(dx), ady = Math.abs(dy);
     const th = this.threshold;
@@ -108,14 +151,20 @@ export class Input {
   }
 
   private onTouchStart = (e: TouchEvent): void => {
-    if (e.cancelable) e.preventDefault();
+    if (this.isNative(e.target)) return;
+    const control = this.controlOf(e.target);
+    // On the game surface nothing else should happen (no scroll, no synthetic mouse events).
+    // On a button the default is kept, so a plain tap still clicks it.
+    if (!control && e.cancelable) e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
       const c = e.changedTouches[i];
-      this.tracks.push(this.alloc(c.identifier, c.clientX, c.clientY));
+      this.tracks.push(this.alloc(c.identifier, c.clientX, c.clientY, control));
     }
   };
 
   private onTouchMove = (e: TouchEvent): void => {
+    if (this.isNative(e.target)) return;
+    // nothing may pan the document
     if (e.cancelable) e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i++) {
       const c = e.changedTouches[i];
@@ -129,15 +178,37 @@ export class Input {
   };
 
   private onTouchEnd = (e: TouchEvent): void => {
-    if (e.cancelable) e.preventDefault();
+    const ended = e.type === 'touchend';
     for (let i = 0; i < e.changedTouches.length; i++) {
       const c = e.changedTouches[i];
       for (let k = 0; k < this.tracks.length; k++) {
         const t = this.tracks[k];
         if (t.id !== c.identifier) continue;
         // a quick flick can end before a touchmove was delivered
-        if (e.type === 'touchend') this.feed(t, c.clientX, c.clientY);
-        if (!t.moved && e.type === 'touchend' && this.enabled) this.h.tap();
+        if (ended) this.feed(t, c.clientX, c.clientY);
+        if (!t.control) {
+          if (e.cancelable) e.preventDefault();
+          if (ended && !t.moved && !t.dead && this.enabled) this.h.tap();
+        } else if (t.moved || t.dead) {
+          // it was a swipe (or it already started the run): the button underneath must not also be pressed
+          if (e.cancelable) e.preventDefault();
+          this.guard(t.control);
+        } else if (ended) {
+          // A clean, quick tap is left to the browser: its own click presses the button.
+          // Two kinds of press often get no click from the browser, so they are pressed here instead
+          // (once: the browser's click, if it sends one after all, is dropped):
+          //  - a sloppy tap: the finger slid a little, not enough for a swipe
+          //  - a long press on a button: held, then let go
+          const el = t.control as HTMLElement;
+          const sloppy = t.far > TAP_SLOP;
+          const held = performance.now() - t.t0 > LONG_PRESS_MS && el.matches('button');
+          if (sloppy || held) {
+            if (e.cancelable) e.preventDefault();
+            this.guard(el);
+            const r = el.getBoundingClientRect();
+            if (el.matches('button, a') && c.clientX >= r.left && c.clientX <= r.right && c.clientY >= r.top && c.clientY <= r.bottom) el.click();
+          }
+        }
         this.tracks.splice(k, 1);
         this.pool.push(t);
         break;
@@ -145,10 +216,28 @@ export class Input {
     }
   };
 
+  /** For a moment, the browser's own click on this button is not wanted (it was swiped across, or already pressed here). */
+  private guard(el: Element): void {
+    if (!el.matches('button, a')) return; // only these can be clicked at all
+    this.guardEl = el;
+    this.guardUntil = performance.now() + CLICK_GUARD_MS;
+  }
+
+  /** Drops the browser's own click after a swipe or a hand-made press (see onTouchEnd). Clicks made by code pass. */
+  private onClickCapture = (e: MouseEvent): void => {
+    if (!e.isTrusted || !this.guardEl || performance.now() > this.guardUntil) return;
+    // only for the button in question: a quick tap on another button right after is a new, deliberate press.
+    // (Not judged by pointerType: Safari reports the click it makes from a touch as a mouse click.)
+    if (!(e.target instanceof Node) || !this.guardEl.contains(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+
   private onMouseDown = (e: MouseEvent): void => {
     if (e.button !== 0) return;
     this.mouseDown = true;
-    this.mouse.ax = e.clientX; this.mouse.ay = e.clientY; this.mouse.last = -1; this.mouse.moved = false;
+    const m = this.mouse;
+    m.sx = m.ax = e.clientX; m.sy = m.ay = e.clientY; m.last = -1; m.moved = false; m.far = 0; m.dead = false;
   };
   private onMouseMove = (e: MouseEvent): void => {
     if (this.mouseDown) this.feed(this.mouse, e.clientX, e.clientY);
@@ -156,11 +245,12 @@ export class Input {
   private onMouseUp = (e: MouseEvent): void => {
     if (!this.mouseDown || e.button !== 0) return;
     this.mouseDown = false;
-    if (!this.mouse.moved && this.enabled && e.target === this.el) this.h.tap();
+    if (!this.mouse.moved && !this.mouse.dead && this.enabled && e.target === this.el) this.h.tap();
   };
 
   private onKey = (e: KeyboardEvent): void => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    if (this.isNative(e.target)) return; // typing a nickname: every key belongs to the text field
     let dir = -1;
     switch (e.code) {
       case 'ArrowLeft': case 'KeyA': dir = DIR_LEFT; break;

@@ -99,6 +99,7 @@ export class UI {
   private lastShield = false;
   private lastClose = false;
   private lastTarget = -1;
+  private coarse = false;
   private lastVig = -1;
   private flashV = 0;
   private frame = 0;
@@ -155,7 +156,8 @@ export class UI {
     // and tablet), or there are touch points and no mouse/trackpad. A touchscreen laptop keeps the key hints.
     const mq = (q: string): boolean => !!window.matchMedia && window.matchMedia(q).matches;
     const coarse = mq('(pointer: coarse)') || ((navigator.maxTouchPoints || 0) > 0 && !mq('(pointer: fine)'));
-    $('start-text').textContent = coarse ? 'SWIPE TO START' : 'PRESS SPACE TO START';
+    this.coarse = coarse;
+    this.setStartLabel();
     $('hint-text').textContent = coarse ? 'SWIPE TO FLY' : 'ARROW KEYS OR WASD TO FLY';
     $('share-tip').textContent = coarse ? 'Press and hold the picture to save it, or just screenshot it.' : '';
   }
@@ -168,11 +170,20 @@ export class UI {
     }
   }
 
+  /** True on phones and tablets (the main pointer is a finger). */
+  get touch(): boolean {
+    return this.coarse;
+  }
+
+  private setStartLabel(): void {
+    const text = this.coarse ? 'TAP TO START' : 'CLICK OR PRESS SPACE TO START';
+    $('start-text').textContent = text;
+    $('btn-start').classList.toggle('long', text.length > 20);
+  }
+
   // ---------------------------------------------------------------- menu
   showMenu(mode: Mode, dateKey: string, yourBest: number): void {
-    const set = this.aryanBest > 0;
-    $('aryan-best').textContent = set ? fmt(this.aryanBest) : '—';
-    $('aryan-note').classList.toggle('hidden', set);
+    $('aryan-best').textContent = this.aryanBest > 0 ? fmt(this.aryanBest) : '—';
     $('daily-date').textContent = prettyDate(dateKey) + ' · same for everyone';
     this.setMode(mode, yourBest);
     this.menu.classList.remove('hidden');

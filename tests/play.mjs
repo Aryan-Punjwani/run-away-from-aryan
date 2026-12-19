@@ -144,13 +144,14 @@ head('Start screen (iPhone 390x844)');
   check('menu is showing', await visible(P, '#menu'));
   check('title text', (await text(P, '#title')).replace(/\s+/g, ' ').startsWith('RUN AWAY FROM ARYAN'));
   const ab = await text(P, '#aryan-best');
-  const note = await P.evaluate(() => { const e = document.querySelector('#aryan-note'); return e && !e.classList.contains('hidden') && e.offsetParent !== null ? e.textContent : ''; });
-  check(`no real score from Aryan yet: "—" and "Aryan hasn't played yet"`, ab === '—' && note === "Aryan hasn't played yet", `${ab} / ${note}`);
+  check(`"ARYAN'S BEST" shows 9,217`, ab === '9,217' && (await visible(P, '#aryan-best')), ab);
+  const stale = await P.evaluate(() => ({ note: !!document.querySelector('#aryan-note'), html: /hasn.{0,8}t played/i.test(document.documentElement.innerHTML), dash: /[—–-]/.test(document.querySelector('#aryan-best').textContent) }));
+  check(`no "Aryan hasn't played yet" anywhere on the page`, !stale.note && !stale.html && !stale.dash, JSON.stringify(stale));
   const face = await P.evaluate(() => { const L = window.__jf.layout(); return { ok: L.head.y0 >= L.title.y1 - 2 && L.head.y1 <= L.bests.y0 + 2 && L.head.x0 >= 0 && L.head.x1 <= L.W, head: L.head, title: L.title.y1, bests: L.bests.y0 }; });
   check("Aryan's face is fully visible between the title and the score boxes", face.ok, `face ${face.head.y0}..${face.head.y1}, title ends ${face.title}, boxes start ${face.bests}`);
   check('shows your best', (await text(P, '#your-best')) === '0');
   check('mode buttons', (await visible(P, '#mode-daily')) && (await visible(P, '#mode-endless')));
-  check('"swipe to start" prompt', /SWIPE TO START/i.test(await text(P, '#start-text')), await text(P, '#start-text'));
+  check('touch device: the main button says "TAP TO START"', (await text(P, '#start-text')) === 'TAP TO START', await text(P, '#start-text'));
   check('mute button', await visible(P, '#btn-mute'));
   const credit = await P.evaluate(() => {
     const a = document.querySelector('#credit-menu');
@@ -580,35 +581,34 @@ head('Power-ups');
   check('power-ups turn up during a normal run', r.natural.sawBoost && r.natural.sawShield, JSON.stringify(r.natural));
 }
 
-head("Aryan's best");
+head("Aryan's best: 9,217");
 {
   const r = await P.evaluate(() => {
     const T = window.T, j = window.__jf, g = j.game, w = g.world;
-    // the feature for when Aryan sets a real score (config: ARYAN_BEST); 0 = not set, so set one here
-    const noGateWhenUnset = w.aryanBest === 0 && w.gateD < 0;
     T.begin('endless', 2024);
-    w.aryanBest = 700;
-    g.ui.aryanBest = 700;
-    g.ui.lastTarget = -1;
+    const best = w.aryanBest;
+    const noGateAtStart = w.gateD < 0;
+    const target0 = document.querySelector('#target').textContent;
+    w.score = best - 320; // (flying 9,000 points takes minutes: start close to his score)
     j.bot({}, false);
     T.until((w) => w.gateD > 0, 4000);
     const gateAhead = w.gateD - w.dist;
-    const target0 = document.querySelector('#target').textContent;
-    T.until((w) => w.beatAryan, 4000);
+    let early = false;
+    T.until((w) => { if (w.beatAryan && w.score < best + 1) early = true; return w.beatAryan; }, 6000);
+    const score = w.score;
     T.ticks(3);
-    const out = { noGateWhenUnset, gateAhead, target0, beat: w.beatAryan, score: w.score, banners: window.__log.banners.slice(), targetDone: document.querySelector('#target').classList.contains('done') };
+    const out = { best, noGateAtStart, gateAhead, target0, early, beat: w.beatAryan, score, gate: j.info().gate, banners: window.__log.banners.slice(), targetDone: document.querySelector('#target').classList.contains('done') };
     j.bot(null);
     T.until(() => false, 6000);
     T.finishCaught();
     out.state = g.state;
     out.badges = [...document.querySelectorAll('#over-badges .badge')].map((b) => b.textContent.trim());
-    g.ui.aryanBest = 0;
     return out;
   });
-  check('no score set: no banner in the sky and no "YOU BEAT ARYAN"', r.noGateWhenUnset);
-  check('his score is shown as a target in the HUD', /ARYAN/i.test(r.target0), r.target0);
-  check('a banner appears in the sky where you pass his score', r.gateAhead > 40 && r.banners.some((b) => /ARYAN'S BEST AHEAD/.test(b)), `${r.gateAhead.toFixed(0)} m ahead`);
-  check('"YOU BEAT ARYAN 🏆" celebration mid-run', r.beat && r.score >= 700 && r.banners.includes('YOU BEAT ARYAN 🏆') && r.targetDone);
+  check("the score to beat is Aryan's own 9,217", r.best === 9217, String(r.best));
+  check('his score is shown as a target in the HUD', r.target0 === "ARYAN'S BEST 9,217", r.target0);
+  check('a banner appears in the sky where you pass his score, with his score on it', r.noGateAtStart && r.gateAhead > 40 && r.gate === "ARYAN'S BEST 9,217" && r.banners.some((b) => /ARYAN'S BEST AHEAD/.test(b)), `${r.gateAhead.toFixed(0)} m ahead, "${r.gate}"`);
+  check('"YOU BEAT ARYAN 🏆" celebration mid-run, only above 9,217', r.beat && !r.early && r.score >= 9218 && r.banners.includes('YOU BEAT ARYAN 🏆') && r.targetDone, `at ${r.score.toFixed(1)}`);
   check('"YOU BEAT ARYAN 🏆" on the game over screen', r.state === 'over' && r.badges.includes('YOU BEAT ARYAN 🏆'), r.badges.join(' | '));
   await P.waitForTimeout(1200);
   await P.evaluate(() => window.T.ticks(50));
@@ -815,7 +815,7 @@ await load(D);
 
 head('Desktop (1366x768, keyboard)');
 {
-  check('start prompt mentions the keyboard', /SPACE/i.test(await text(D, '#start-text')), await text(D, '#start-text'));
+  check('desktop: the main button says "CLICK OR PRESS SPACE TO START"', (await text(D, '#start-text')) === 'CLICK OR PRESS SPACE TO START', await text(D, '#start-text'));
   check('desktop: the hint mentions the keys', /ARROW KEYS/.test(await text(D, '#hint-text')), await text(D, '#hint-text'));
   await D.screenshot({ path: `${outDir}/desktop-menu.png` });
   await D.keyboard.press('Space');

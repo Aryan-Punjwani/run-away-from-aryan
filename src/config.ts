@@ -74,13 +74,13 @@ export const CFG = {
 } as const;
 
 /**
- * Aryan's best: the score to beat, shown on the start screen and as the banner you fly through.
+ * Aryan's best: the score to beat. Shown on the start screen, in the HUD and on the banner you fly through.
+ * "YOU BEAT ARYAN" needs a score above this number (9,218 or more).
  *
- * ARYAN: put YOUR OWN real best score here, then run `npm run deploy`.
- * 0 means "not set yet": the start screen shows "—" and "Aryan hasn't played yet", there is no banner
- * in the sky and no "YOU BEAT ARYAN" celebration. Never put a bot's or a test's score here.
+ * ARYAN: when you set a new record, put YOUR OWN real score here, then run `npm run deploy`.
+ * Never put a bot's or a test's score here.
  */
-export const ARYAN_BEST = 0;
+export const ARYAN_BEST = 9217;
 
 export const GAME_URL_FALLBACK = 'https://github.com/';
 export const CREDIT_URL = 'https://instagram.com/thearyanpunj';

@@ -54,9 +54,10 @@ That builds, commits, pushes, and waits until the new version is live on GitHub 
 
 ### Setting "Aryan's best"
 
-`ARYAN_BEST` in `src/config.ts` is the score players try to beat. It is `0` until Aryan plays: then the start screen
-shows "—" and "Aryan hasn't played yet", there is no banner in the sky and no "YOU BEAT ARYAN 🏆". To set it, play the
-game yourself, put **your own real score** there, and run `npm run deploy`. Never put a bot's or a test's score there.
+`ARYAN_BEST` in `src/config.ts` is the score players try to beat: **9,217**, Aryan's own score. It is shown on the start
+screen, in the HUD and on the banner you fly through, and "YOU BEAT ARYAN 🏆" needs a score above it (9,218 or more).
+When you set a new record, put **your own real score** there and run `npm run deploy`. Never put a bot's or a test's
+score there.
 
 Speed, spacing and every other difficulty knob live in the same file.
 

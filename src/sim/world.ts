@@ -581,16 +581,17 @@ export class World {
 
   private updateGate(): void {
     if (this.aryanBest <= 0 || this.beatAryan) return;
+    const target = this.aryanBest + 1; // beating him means scoring MORE than his best
     if (this.gateD < 0) {
       // place the "ARYAN'S BEST" banner where the score will cross it
-      const need = this.aryanBest - this.score;
+      const need = target - this.score;
       if (need <= 170 * this.mult) {
         let ahead = need / this.mult;
         if (ahead < 75) ahead = 75;
         this.gateD = this.dist + ahead;
         this.emit(E.GateSpawn, 0, 0, 0, this.gateD);
       }
-    } else if (this.dist >= this.gateD && this.score >= this.aryanBest) {
+    } else if (this.dist >= this.gateD && this.score >= target) {
       this.beatAryan = true;
       this.emit(E.BeatAryan);
     }

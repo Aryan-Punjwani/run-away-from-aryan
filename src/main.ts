@@ -189,6 +189,8 @@ export class Game {
     this.dateKey = torontoDateKey();
     this.seed = this.mode === 'daily' ? dailySeed(this.dateKey) : this.forcedSeed ?? randomSeed();
     this.world.reset(this.seed, ARYAN_BEST);
+    // whatever gesture started this run (a swipe, a tap) is spent: it must not also steer the pilot
+    this.input.swallow();
     this.view.onRunStart();
     this.view.setScene('play');
     this.ui.showHud(loadSave().runs < 2);
@@ -300,13 +302,15 @@ export class Game {
       try { navigator.vibrate([60, 40, 120]); } catch { /* not allowed */ }
     }
     const score = Math.floor(w.score);
-    const isBest = recordRun(this.mode, this.dateKey, score, w.coinCount, w.beatAryan);
+    // beating Aryan = finishing with more than his best (also if you were caught just before the banner)
+    const beat = w.beatAryan || (w.aryanBest > 0 && score > w.aryanBest);
+    const isBest = recordRun(this.mode, this.dateKey, score, w.coinCount, beat);
     this.last = {
       score, coins: w.coinCount, near: w.nearCount, dist: Math.floor(w.dist), best: bestFor(this.mode, this.dateKey),
-      isBest: isBest && score > 0, beatAryan: w.beatAryan, mode: this.mode, dateKey: this.dateKey,
+      isBest: isBest && score > 0, beatAryan: beat, mode: this.mode, dateKey: this.dateKey,
       kind: this.crashKind, reason: w.caughtReason,
     };
-    this.sharer.prepare({ score, mode: this.mode, dateKey: this.dateKey, beatAryan: w.beatAryan, isBest: this.last.isBest }, 1700);
+    this.sharer.prepare({ score, mode: this.mode, dateKey: this.dateKey, beatAryan: beat, isBest: this.last.isBest }, 1700);
   }
   private crashKind = 0;
 

@@ -23,8 +23,8 @@ const note = (s) => { console.log(s); log.push(s); };
   await page.waitForTimeout(2500);
   const m = await page.evaluate(() => ({
     title: document.title, logo: document.querySelector('#title').innerText.replace(/\s+/g, ' '),
-    best: document.querySelector('#aryan-best').textContent, note: document.querySelector('#aryan-note').textContent,
-    noteShown: !document.querySelector('#aryan-note').classList.contains('hidden'), start: document.querySelector('#start-text').textContent,
+    best: document.querySelector('#aryan-best').textContent, start: document.querySelector('#start-text').textContent,
+    oldNote: !!document.querySelector('#aryan-note') || /hasn.{0,8}t played/i.test(document.documentElement.innerHTML),
   }));
   await page.screenshot({ path: `${out}/01-start-screen.png` });
   note(`01 start screen: ${JSON.stringify(m)} errors=${errors.length}`);
@@ -38,7 +38,7 @@ await page.waitForFunction(() => window.__jf && window.__jf.game.state === 'menu
 const L = () => page.evaluate(() => { const L = window.__jf.layout(); return { head: L.head, chaser: L.chaser, player: L.player, vis: L.chaserVisible, H: L.H, W: L.W, gap: L.gap }; });
 const onScreen = (l) => l.vis && l.head.y0 >= 0 && l.head.y1 <= l.H && l.head.x0 >= 0 && l.head.x1 <= l.W;
 
-// 02: a real tap on SWIPE TO START, then the first 3 seconds in real time
+// 02: a real tap on TAP TO START, then the first 3 seconds in real time
 await page.locator('#btn-start').tap({ force: true }); // it pulses, so it is never "stable"
 for (const s of [1, 2, 3]) {
   await page.waitForTimeout(1000);

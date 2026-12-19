@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build && node scripts/make-og.mjs",
     "preview": "vite preview",
     "test:fair": "tsx tests/fairness.ts",
+    "test:start": "node tests/start.mjs",
     "test:play": "node tests/play.mjs",
     "test:perf": "node tests/perf.mjs",
     "icons": "node scripts/make-icons.mjs",

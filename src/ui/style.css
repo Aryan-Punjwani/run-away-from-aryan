@@ -208,8 +208,6 @@ html, body {
 .best small { display: block; font-size: 10.5px; letter-spacing: 0.12em; opacity: 0.85; white-space: nowrap; }
 .best b { display: block; font-size: 22px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .best.aryan b { color: var(--gold); }
-.best em { display: block; font-style: normal; font-size: 10px; font-weight: 700; line-height: 1.15; opacity: 0.8; white-space: nowrap; }
-.best em.hidden { display: none; }
 .best.you b { color: var(--cyan); }
 
 #modes { display: flex; gap: 10px; }
@@ -229,6 +227,7 @@ html, body {
   font-size: clamp(20px, 6.4vw, 27px); font-weight: 900; letter-spacing: 0.06em; animation: pulse 1.25s ease-in-out infinite;
 }
 .start:active { transform: translateY(6px) !important; box-shadow: 0 1px 0 var(--ink); animation: none; }
+.start.long { font-size: clamp(13px, 4.2vw, 19px); letter-spacing: 0.04em; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 
 /* ------------------------------------------------------------ overlays */

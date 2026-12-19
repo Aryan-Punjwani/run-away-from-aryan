@@ -147,6 +147,8 @@ export function installDebug(game: Game): void {
         beatAryan: w.beatAryan, obs: w.obs.length, coinsLive: w.coins.length,
         fps: +game.stage.fps.toFixed(1), quality: game.stage.qLevel, calls: r.render.calls, tris: r.render.triangles,
         sfx: game.audio.sfxCount, audio: game.audio.ready, muted: game.audio.muted,
+        swipes: game.input.swipes, aryanBest: w.aryanBest,
+        gate: game.view.gateLabel, gateAhead: w.gateD >= 0 ? +(w.gateD - w.dist).toFixed(1) : -1,
       };
     },
   };

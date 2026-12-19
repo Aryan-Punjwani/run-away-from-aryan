@@ -83,6 +83,8 @@ export class View {
   private gate: THREE.Group;
   private gateTex: THREE.CanvasTexture;
   private gateCanvas: HTMLCanvasElement;
+  /** What the fly-through banner says (for tests). */
+  gateLabel = '';
   private face: FaceArt;
 
   time = 0;
@@ -253,7 +255,9 @@ export class View {
     g.font = '900 84px "Avenir Next", "Arial Black", "Segoe UI Black", Arial, sans-serif';
     g.fillText("ARYAN'S BEST", 512, 86);
     g.font = '900 96px "Avenir Next", "Arial Black", "Segoe UI Black", Arial, sans-serif';
-    g.fillText(Math.round(best).toLocaleString('en-US'), 512, 186);
+    const num = Math.round(best).toLocaleString('en-US');
+    g.fillText(num, 512, 186);
+    this.gateLabel = `ARYAN'S BEST ${num}`;
     this.gateTex.needsUpdate = true;
   }
 
