@@ -1400,7 +1400,7 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
       await P.waitForTimeout(450);
       res.push(await visible(P, '#nick'));
       // ...a moment later a tap on the dimmed background does close it, and nothing was made
-      await P.waitForTimeout(400);
+      await P.waitForTimeout(600);
       await tapAt(phone.cdp, 195, lay.H - 26);
       await P.waitForTimeout(250);
       res.push(!(await visible(P, '#nick')) && (await P.evaluate(() => window.__shares.length === 0 && window.__jf.game.state === 'over' && document.querySelector('#link').classList.contains('hidden'))));
@@ -1468,7 +1468,7 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
       await tapAt(phone.cdp, cb.cx, cb.cy);
       await P.waitForTimeout(450);
       res.push(await visible(P, '#link'));
-      await P.waitForTimeout(400);
+      await P.waitForTimeout(600);
       await tapAt(phone.cdp, 195, lay.H - 26); // (out on the dimmed background: closes it)
       await P.waitForTimeout(250);
       res.push(!(await visible(P, '#link')));
@@ -1479,16 +1479,16 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
     await tapAt(phone.cdp, cb.cx, cb.cy);
     await shown(P, '#link');
     const done = await rect(P, '#btn-link-close');
-    await P.waitForTimeout(700);
+    await P.waitForTimeout(900);
     await tapAt(phone.cdp, done.cx, done.cy);
     await P.waitForTimeout(250);
     const closed0 = !(await visible(P, '#link'));
     await tapAt(phone.cdp, cb.cx, cb.cy);
-    await P.waitForTimeout(140);
-    await tapAt(phone.cdp, done.cx, done.cy);
-    await P.waitForTimeout(200);
+    await shown(P, '#link'); // (the moment it opens...)
+    await tapAt(phone.cdp, done.cx, done.cy); // (...a tap on DONE: the second tap of a double tap)
+    await P.waitForTimeout(250);
     const kept = await visible(P, '#link');
-    await P.waitForTimeout(450);
+    await P.waitForTimeout(650);
     await tapAt(phone.cdp, done.cx, done.cy);
     await P.waitForTimeout(250);
     check('...also when the second tap lands on its DONE button: ignored in the first moments, pressed after that', closed0 && kept && !(await visible(P, '#link')), `${closed0} ${kept}`);

@@ -220,6 +220,7 @@ if (ready) {
     await page.locator('#nick-input').fill('Zed 7');
     await page.waitForTimeout(900); // (the card pops in; this engine draws slowly here)
     await page.screenshot({ path: `${outDir}/6-nickname.png` });
+    await page.waitForSelector('#nick:not(.opening)'); // (a dialog takes no taps in its first moments)
     const okBtn = await page.evaluate(() => { const b = document.getElementById('nick-ok').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
     await page.touchscreen.tap(okBtn.x, okBtn.y).catch((e) => errors.push('tap: ' + e.message));
     const boxed = await page.waitForSelector('#link:not(.hidden)', { timeout: 8000 }).then(() => true, () => false);

@@ -289,7 +289,7 @@ html, body {
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 
 /* a dialog that has just opened: its card takes no taps yet (the second tap of a double tap would press it) */
-.overlay.opening > * { pointer-events: none; }
+.overlay.opening * { pointer-events: none !important; }
 
 /* ------------------------------------------------------------ overlays */
 .overlay {

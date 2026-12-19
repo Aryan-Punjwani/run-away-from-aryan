@@ -13,7 +13,7 @@ export type Mode = 'daily' | 'endless';
  * a double tap on the button that opened it lands on whatever is under the finger now (the dimmed background,
  * or a button of the dialog such as DONE), and must not close what the first tap opened.
  */
-const DIALOG_GUARD_MS = 500;
+const DIALOG_GUARD_MS = 700;
 
 export interface UICallbacks {
   start(): void;

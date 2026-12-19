@@ -184,6 +184,7 @@ await page.screenshot({ path: `${out}/08-nickname.png` });
 note(`08 nickname: ${JSON.stringify(await page.evaluate(() => ({ tip: document.querySelector('#nick .dlg-tip').textContent, note: document.getElementById('nick-note').textContent, fields: document.querySelectorAll('#nick input, #nick textarea, #nick select').length })))}`);
 
 // 09: no share sheet here (as in an app's built-in browser): the link is copied and shown in a box
+await page.waitForSelector('#nick:not(.opening)'); // (a dialog takes no taps in its first moments)
 await page.locator('#nick-ok').tap({ force: true });
 await page.waitForSelector('#link:not(.hidden)');
 await page.waitForTimeout(400);
@@ -250,6 +251,7 @@ note(`13 result (won): ${JSON.stringify({ ...won, sameCourse: won.seed === me.se
 await fp.locator('#btn-challenge').tap({ force: true });
 await fp.waitForSelector('#nick:not(.hidden)');
 await fp.locator('#nick-input').fill('Bo');
+await fp.waitForSelector('#nick:not(.opening)');
 await fp.locator('#nick-ok').tap({ force: true });
 await fp.waitForSelector('#link:not(.hidden)');
 await fp.waitForTimeout(400);
