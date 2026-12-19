@@ -36,17 +36,72 @@ if (ready) {
   if (menu.ctx === 'none') console.log('  (this WebKit build has no Web Audio, so sound is not exercised here; the game must simply carry on without it)');
   else check(menu.stems === 4, `all 4 music stems rendered (${menu.stems})`);
 
-  // a tap on the sky starts the run (this build cannot synthesise swipes, so the rest is flown with keys)
+  // ---- the start screen, as a phone shows it
+  const start = await page.evaluate(() => ({
+    label: document.getElementById('start-text').textContent, best: document.getElementById('aryan-best').textContent,
+    old: !!document.getElementById('aryan-note') || /hasn.{0,8}t played/i.test(document.documentElement.innerHTML),
+    coarse: matchMedia('(pointer: coarse)').matches,
+    bests: (() => { const b = document.getElementById('bests').getBoundingClientRect(); return { x: b.left + b.width * 0.3, y: b.top + b.height / 2 }; })(),
+  }));
+  check(start.label === 'TAP TO START', `touch device: the button says "TAP TO START" (${start.label}, pointer coarse: ${start.coarse})`);
+  check(start.best === '9,217' && !start.old, `"ARYAN'S BEST" shows 9,217, and nothing says he has not played (${start.best})`);
+
+  // ---- starting the game: a tap on the button, or a swipe anywhere
+  const home = () => page.evaluate(() => { const j = window.__jf; j.manual(false); j.bot(null); if (j.game.state !== 'menu') j.game.home(); return j.game.runs; });
+  const started = () => page.waitForFunction(() => window.__jf.game.state === 'playing', null, { timeout: 3000 }).then(() => true, () => false);
+  const where = () => page.evaluate(() => { const g = window.__jf.game; return { state: g.state, lane: g.world.lane, row: g.world.row, runs: g.runs }; });
+  const centre = (q) => q.state === 'playing' && q.lane === 1 && q.row === 1;
+  const bx = (menu.start.left + menu.start.right) / 2, by = (menu.start.top + menu.start.bottom) / 2;
+  /**
+   * The touch events a swiping finger makes, sent to whatever is under the finger. This WebKit build has no
+   * swipe gesture and cannot construct real Touch objects ("Illegal constructor"), so the events carry plain
+   * look-alikes: the game's own handlers still run in the Safari engine exactly as they do for a finger.
+   * (Taps, above, go through WebKit's real touch pipeline.)
+   */
+  const swipe = (x, y, dx, dy) => page.evaluate(([x, y, dx, dy]) => {
+    const el = document.elementFromPoint(x, y) || document.body;
+    const fire = (type, px, py, down) => {
+      const t = { identifier: 7, target: el, clientX: px, clientY: py, pageX: px, pageY: py, screenX: px, screenY: py };
+      const e = new Event(type, { bubbles: true, cancelable: true, composed: true });
+      Object.defineProperty(e, 'changedTouches', { value: [t] });
+      Object.defineProperty(e, 'touches', { value: down ? [t] : [] });
+      Object.defineProperty(e, 'targetTouches', { value: down ? [t] : [] });
+      el.dispatchEvent(e);
+    };
+    fire('touchstart', x, y, true);
+    for (let i = 1; i <= 4; i++) fire('touchmove', x + (dx * i) / 4, y + (dy * i) / 4, true);
+    fire('touchend', x + dx, y + dy, false);
+    return el.id || el.tagName;
+  }, [x, y, dx, dy]);
+
+  let runs = await home();
+  await page.touchscreen.tap(bx, by).catch((e) => errors.push('tap: ' + e.message));
+  let ok = await started();
+  let q = await where();
+  check(ok && q.runs === runs + 1 && centre(q), `a tap on "TAP TO START" starts a run, once, in the centre (state ${q.state}, runs +${q.runs - runs}, cell ${q.lane},${q.row})`);
+
+  runs = await home();
   await page.touchscreen.tap(menu.w / 2, menu.h * 0.4).catch((e) => errors.push('tap: ' + e.message));
-  await page.waitForTimeout(400);
-  const st = await page.evaluate(() => window.__jf.game.state);
-  check(st === 'playing', `a tap starts a run (state: ${st})`);
+  ok = await started(); q = await where();
+  check(ok && q.runs === runs + 1 && centre(q), `a tap on the sky starts a run too (state ${q.state})`);
+
+  for (const [name, x, y, dx, dy] of [['up, on the button', bx, by, 0, -70], ['sideways, on the button', bx - 60, by, 70, 0], ['on the sky', menu.w / 2, menu.h * 0.45, -70, 0], ['on the score boxes', start.bests.x, start.bests.y, 0, 70]]) {
+    runs = await home();
+    await page.waitForTimeout(150);
+    const on = await swipe(x, y, dx, dy);
+    ok = await started(); q = await where();
+    check(ok && q.runs === runs + 1 && centre(q), `a swipe ${name} starts a run and is not a move (began on: ${on}, state ${q.state}, runs +${q.runs - runs}, cell ${q.lane},${q.row})`);
+  }
+  await swipe(menu.w / 2, menu.h * 0.6, -70, 0);
+  q = await where();
+  check(q.state === 'playing' && q.lane === 0 && q.row === 1, `in the run, the next swipe steers (cell ${q.lane},${q.row})`);
 
   // fly 25 seconds of game time with the autopilot through real key events
   const run = await page.evaluate(() => {
     const j = window.__jf, g = j.game;
     j.manual(true); j.seed(20261217);
-    if (g.state !== 'playing') g.startRun();
+    if (g.state !== 'menu') g.home();
+    g.startRun();
     j.bot({}, true);
     let n = 0; while (g.world.alive && n++ < 1500) j.tick(1 / 60);
     return j.info();

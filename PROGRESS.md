@@ -4,6 +4,25 @@
 
 > Note: the computer was in standby from about 15:02 to 17:57 (nothing ran in that window).
 
+## Next up (read this first after a crash or a restart)
+
+**Update 3 is being shipped in two parts.** Phase 1 is on `main`. Phase 2 is NOT live and NOT pushed:
+it lives on the local branch `phase2` only.
+
+- `main` = what is live. Only finished, fully tested work goes on `main`.
+  `npm run deploy` pushes whatever is checked out to `main`, so run it only while on `main`.
+- Phase 2 (branch `phase2`) = height colours (item 2), challenge a friend (item 3), wall bump (item 3b),
+  the rewritten browser tests (item 4). State when it was parked on 2026-12-19:
+  - code for all three features written, type-checks;
+  - unit tests passed: `test:wall` 30/30, `test:challenge` 16/16, `test:colors` 11/11;
+  - browser suite rewritten (`SECTIONS="wall,heights" node tests/play.mjs` runs chosen parts): start and
+    wall-bump parts passed; heights had one open check (3 of 121 obstacle frames read as the wrong colour);
+  - not yet run: challenge part in the browser, webkit, sizes, perf, build;
+  - not yet updated there: `tests/webkit.mjs`, `tests/live-check.mjs`, README.
+- To finish Phase 2: `git switch phase2`, `git merge main` (Phase 1 is a subset of it: keep the `phase2` side
+  where they overlap), finish the tests, build, then merge into `main`, deploy once, live checks, self-review,
+  independent review. Never push `phase2` half-done.
+
 ## Done
 
 ### Tier 1 (the core)
@@ -48,8 +67,8 @@
 - [x] Commits use the account's GitHub noreply address; the only photo in the repo is `assets/aryan-face.png`
 
 ### Update 2 (2026-12-17): play-test fixes, faster dodges, renamed to "Run Away From Aryan"
-- [x] "Aryan's best" is no longer a bot's score: `ARYAN_BEST = 0` shows "—" / "Aryan hasn't played yet", no sky banner,
-      no "YOU BEAT ARYAN" until Aryan sets his own real score
+- [x] "Aryan's best" is no longer a bot's score: it stayed unset (shown as "—", no sky banner, no "YOU BEAT ARYAN")
+      until Aryan set his own real score (done in Update 3: 9,217)
 - [x] Aryan is on screen during the whole run: low behind you and smaller while he is back, bigger at your shoulder
       after a stumble, never over the lane ahead (`tests/chaser-probe.mjs` measures it for all 9 positions)
 - [x] Start screen frames his face fully between the title and the score boxes from the first frame
@@ -60,6 +79,19 @@
 - [x] Game-over line: "You hit a skyscraper. Aryan caught up." (same pattern for every cause)
 - [x] Dodges ~30% faster: move time 0.13 s → 0.09 s, same easing, input buffering unchanged
 - [x] Renamed everywhere: title, logo (3 lines), tab title, link preview, manifest, share card, billboard, README
+
+### Update 3, Phase 1 (2026-12-19): Aryan's best 9,217 + TAP TO START (shipped on its own, before the Day 10 reel)
+- [x] `ARYAN_BEST = 9217`: on the start screen, in the HUD ("ARYAN'S BEST 9,217") and on the banner you fly through.
+      "YOU BEAT ARYAN 🏆" needs more than 9,217, mid-run and on the game-over card. The old "no score yet" note is
+      gone from the page, the code and the README.
+- [x] The start button says "TAP TO START" on touch devices and "CLICK OR PRESS SPACE TO START" on desktop
+      (decided from the pointer type / touch points, before any input).
+- [x] A tap anywhere on the button, or a swipe anywhere on the start screen (button, title, score boxes, sky),
+      starts the game. Touches are followed wherever they begin (`src/input.ts`), and the gesture that starts a
+      run never also steers the pilot.
+- [x] `npm run test:start` (`tests/start.mjs`): real touch taps and swipes on a phone profile, mouse + keys on
+      desktop, and the plain address with no test hooks. `tests/webkit.mjs` checks tap + swipe starts in the
+      Safari engine.
 
 ## Known issues
 - Not tested on a real iPhone: only Chromium's phone emulation plus a smoke test in the Safari engine (WebKit).
@@ -93,4 +125,4 @@
 - Score pop-ups ("CLOSE ×4! +160") are kept fully on screen when you are in an outside lane.
 - Reel clips: all six rehearsed and recorded once from the local production build and reviewed frame by frame
   (the stumble clip now picks an obstacle with a real way out, so it is a clip, not a crash).
-- "Aryan's best" is unset (0) until Aryan plays and puts his own real score in `src/config.ts`.
+- "Aryan's best" is Aryan's own real score (9,217, `ARYAN_BEST` in `src/config.ts`). Beating him takes 9,218 or more.

@@ -127,7 +127,7 @@ async function record(page, name, seconds, each) {
 }
 
 const CLIPS = {
-  // 1. the start screen: the title, Aryan's face, "Aryan hasn't played yet"
+  // 1. the start screen: the title, Aryan's face, Aryan's best
   async '01_start_screen'(page) {
     await page.evaluate(() => window.__step(90));
     await record(page, '01_start_screen', 7);
