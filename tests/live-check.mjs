@@ -139,14 +139,19 @@ for (const row of [0, 1, 2]) {
     const ahead = () => { let b = null; for (const o of w.obs) if (!o.hit && o.d - o.hz > w.dist + 0.5 && (!b || o.d < b.d)) b = o; return b ? (b.d - b.hz - w.dist) / w.speed : 9; };
     let n = 0;
     while (g.state === 'playing' && n++ < 20000) {
+      w.shield = false; w.boostT = 0; // (no power-ups in these pictures)
       j.tick(1 / 60);
       const s = ahead();
-      if (w.dist > 500 && w.row === row && s > 1.2 && s < 1.7 && Math.abs(w.vx) + Math.abs(w.vy) < 0.05) break;
+      // an ordinary moment: no boost, no shield, not blinking after a knock, and obstacle frames in view
+      if (w.dist > 500 && w.row === row && s > 1.0 && s < 1.6 && Math.abs(w.vx) + Math.abs(w.vy) < 0.05 && w.boostT <= 0 && w.mercyT <= 0 && !w.shield
+        && j.heights().marks.filter((m) => m.strength >= 0.5).length >= 2) break;
     }
     const h = j.heights();
     const lit = [...document.querySelectorAll('#alt .on')];
     return { state: g.state, row: w.row, dist: Math.round(w.dist), altimeter: lit.map((e) => e.textContent).join(','), altColor: lit.length ? getComputedStyle(lit[0]).backgroundColor : '', ring: h.ring.color, sight: h.sight.color, frames: h.marks.length, colors: h.colors };
   }, row);
+  // (the run above was fast-forwarded: let the announcements it left on screen fade before the picture)
+  await page.waitForTimeout(1700);
   await page.screenshot({ path: `${out}/06-heights-${ROWS[row].toLowerCase()}.png` });
   note(`06 heights, pilot on ${ROWS[row]}: ${JSON.stringify(got)}`);
 }

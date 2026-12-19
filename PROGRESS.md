@@ -34,8 +34,14 @@ Phase 2 checklist (tick as it goes):
       Cause: the browser builds what it needs to paint the HUD the first time it appears. Fix: the HUD is
       painted once, all but invisible, behind the start screen (`UI.prewarm`). Now 17 to 33 ms
 - [x] README, `tests/webkit.mjs`, `tests/live-check.mjs` updated for the new features
-- [ ] final run of everything on the final build (after the fixes above)
-- [ ] screenshots of 3 runs looked at: height of the pilot and of every obstacle readable from a still
+- [x] one more real find in the final run: the small ✕ on the challenge banner was easy to miss by a few
+      pixels, and a near miss started the challenge instead. Its touch target is now thumb-sized
+- [x] final run of everything on the final build (commit `68ac17e`, 11:27 to 11:48): `test:play` 236/236,
+      `tests/start.mjs` 59/59, `tests/sizes.mjs` 488 checks at the 4 sizes, `tests/webkit.mjs` all pass,
+      `tests/perf.mjs` PERF OK (first swipe: worst frame 33 ms), `tests/live-check.mjs` rehearsed locally
+- [x] screenshots of 3 runs looked at (`shots/livecheck-local/06-heights-*.png`): the pilot's height is
+      obvious (altimeter + ring); obstacles wear their height's colour, two-height ones show both.
+      Honest note: an obstacle more than about 1.5 s away is still small on a phone
 - [ ] merge into `main`, deploy once, live checks with screenshots (`tests/live-check.mjs <live url> shots/live-phase2`)
 - [ ] self-review rounds, then the independent review
 

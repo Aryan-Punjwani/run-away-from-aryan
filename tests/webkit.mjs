@@ -218,12 +218,14 @@ if (ready) {
     const typed = await page.evaluate(() => ({ value: document.getElementById('nick-input').value, note: document.getElementById('nick-note').textContent }));
     check(typed.value === 'bZedb 7' && typed.note === 'Your friend will see: bZedb 7', `only letters, numbers, spaces and emoji stay in the field ("${typed.value}")`);
     await page.locator('#nick-input').fill('Zed 7');
+    await page.waitForTimeout(900); // (the card pops in; this engine draws slowly here)
     await page.screenshot({ path: `${outDir}/6-nickname.png` });
     const okBtn = await page.evaluate(() => { const b = document.getElementById('nick-ok').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2 }; });
     await page.touchscreen.tap(okBtn.x, okBtn.y).catch((e) => errors.push('tap: ' + e.message));
     const boxed = await page.waitForSelector('#link:not(.hidden)', { timeout: 8000 }).then(() => true, () => false);
     const box = await page.evaluate(() => ({ link: document.getElementById('link-box').value, status: document.getElementById('link-status').textContent, nick: JSON.parse(localStorage.getItem('run-away-from-aryan:v1') || '{}').nick, keys: Object.keys(localStorage) }));
     link = box.link;
+    await page.waitForTimeout(900);
     await page.screenshot({ path: `${outDir}/7-link-box.png` });
     check(boxed && link.startsWith(url + '?c=') && /^[A-Za-z0-9_-]{12,}$/.test(link.slice((url + '?c=').length)), `no share sheet here (navigator.share: ${mine.share}): the link is shown in a box (${link})`);
     check(box.status === 'Link copied ✅' || box.status === 'Copy the link below', `...with an honest status line ("${box.status}")`);
