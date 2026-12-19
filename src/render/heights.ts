@@ -91,6 +91,11 @@ export class HeightMarks {
   private iPos = new Float32Array(MARK_CAP * 3);
   private iBox = new Float32Array(MARK_CAP * 4);
   private iCol = new Float32Array(MARK_CAP * 3);
+  // Frames are collected here first, then handed to the GPU farthest first (see flush).
+  private sPos = new Float32Array(MARK_CAP * 3);
+  private sBox = new Float32Array(MARK_CAP * 4);
+  private sRow = new Uint8Array(MARK_CAP);
+  private order = new Uint16Array(MARK_CAP);
   private aPos: THREE.InstancedBufferAttribute;
   private aBox: THREE.InstancedBufferAttribute;
   private aCol: THREE.InstancedBufferAttribute;
@@ -131,11 +136,41 @@ export class HeightMarks {
   private push(x: number, y: number, z: number, hw: number, hh: number, rot: number, row: number, strength: number): void {
     if (this.n >= MARK_CAP || strength <= 0.01) return;
     const i = this.n++;
-    this.iPos[i * 3] = x; this.iPos[i * 3 + 1] = y; this.iPos[i * 3 + 2] = z;
-    this.iBox[i * 4] = hw; this.iBox[i * 4 + 1] = hh; this.iBox[i * 4 + 2] = rot; this.iBox[i * 4 + 3] = strength;
-    const c = ROW_RGB[row];
-    this.iCol[i * 3] = c[0]; this.iCol[i * 3 + 1] = c[1]; this.iCol[i * 3 + 2] = c[2];
+    this.sPos[i * 3] = x; this.sPos[i * 3 + 1] = y; this.sPos[i * 3 + 2] = z;
+    this.sBox[i * 4] = hw; this.sBox[i * 4 + 1] = hh; this.sBox[i * 4 + 2] = rot; this.sBox[i * 4 + 3] = strength;
+    this.sRow[i] = row;
     if (this.record) this.drawn.push(x, y, z, hw, hh, row, strength, rot);
+  }
+
+  /**
+   * Hands the collected frames to the GPU, farthest first. They are see-through and drawn in this order, so
+   * the frame of a nearer obstacle always lies on top of the frames of the rows behind it: looking through a
+   * gap at the next row, the near frame keeps its own colour and the far ones show inside it.
+   */
+  private flush(): void {
+    const n = this.n, ord = this.order, sp = this.sPos;
+    // obstacles arrive roughly nearest first: start from the reverse, then a short insertion sort (no garbage)
+    for (let i = 0; i < n; i++) ord[i] = n - 1 - i;
+    for (let i = 1; i < n; i++) {
+      const k = ord[i], z = sp[k * 3 + 2];
+      let j = i - 1;
+      while (j >= 0 && sp[ord[j] * 3 + 2] > z) { ord[j + 1] = ord[j]; j--; }
+      ord[j + 1] = k;
+    }
+    for (let i = 0; i < n; i++) {
+      const k = ord[i];
+      this.iPos[i * 3] = sp[k * 3]; this.iPos[i * 3 + 1] = sp[k * 3 + 1]; this.iPos[i * 3 + 2] = sp[k * 3 + 2];
+      this.iBox[i * 4] = this.sBox[k * 4]; this.iBox[i * 4 + 1] = this.sBox[k * 4 + 1]; this.iBox[i * 4 + 2] = this.sBox[k * 4 + 2]; this.iBox[i * 4 + 3] = this.sBox[k * 4 + 3];
+      const c = ROW_RGB[this.sRow[k]];
+      this.iCol[i * 3] = c[0]; this.iCol[i * 3 + 1] = c[1]; this.iCol[i * 3 + 2] = c[2];
+    }
+    this.geo.instanceCount = n;
+    this.mesh.visible = n > 0;
+    if (n > 0) {
+      this.aPos.needsUpdate = true;
+      this.aBox.needsUpdate = true;
+      this.aCol.needsUpdate = true;
+    }
   }
 
   /**
@@ -199,13 +234,7 @@ export class HeightMarks {
         }
       }
     }
-    this.geo.instanceCount = this.n;
-    this.mesh.visible = this.n > 0;
-    if (this.n > 0) {
-      this.aPos.needsUpdate = true;
-      this.aBox.needsUpdate = true;
-      this.aCol.needsUpdate = true;
-    }
+    this.flush();
   }
 
   get count(): number {
@@ -216,9 +245,7 @@ export class HeightMarks {
   warm(): void {
     this.n = 0;
     this.push(0, 0, -60, 0.8, 0.8, 0, 1, 0.02);
-    this.geo.instanceCount = this.n;
-    this.aPos.needsUpdate = this.aBox.needsUpdate = this.aCol.needsUpdate = true;
-    this.mesh.visible = true;
+    this.flush();
   }
 }
 

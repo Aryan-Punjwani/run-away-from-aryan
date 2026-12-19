@@ -637,8 +637,16 @@ if (head('The three heights: one colour each (TOP cyan, MID cream, LOW orange)')
   check('altimeter: three segments TOP / MID / LOW, stacked top to bottom on the left edge', alt.segs.map((v) => v.text).join('/') === 'TOP/MID/LOW' && alt.segs[0].b <= alt.segs[1].y + 1 && alt.segs[1].b <= alt.segs[2].y + 1 && alt.box.x >= 4 && alt.box.r <= 80, `x ${Math.round(alt.box.x)}..${Math.round(alt.box.r)}, y ${Math.round(alt.box.y)}..${Math.round(alt.box.b)}`);
   check('...inside the screen and the safe area, not under the pause button or the score', alt.box.x >= 0 && alt.box.y >= 0 && alt.box.b <= alt.H && apart(alt.box, alt.pause) && apart(alt.box, alt.hud) && apart(alt.box, alt.meter) && alt.box.y - alt.pause.b >= 20, `pause button ends at y ${Math.round(alt.pause.b)}, altimeter starts at y ${Math.round(alt.box.y)}`);
 
-  /** Which height colour is really on screen at each frame the game drew? Read from the picture. */
+  /**
+   * Which height colour is really on screen at each frame the game drew? Read from the picture.
+   * A frame can only be read where nothing nearer lies over it: the frame of a nearer obstacle (frames are
+   * drawn farthest first) and the sight bracket are both painted on top of it, in their own colours.
+   */
   function readMarks(img, h, hud, stats) {
+    const s = h.sight;
+    const under = (m, x, y) =>
+      (s.visible && Math.abs(x - s.x) <= s.half + 2 && Math.abs(y - s.y) <= s.half + 2) ||
+      h.marks.some((n) => n !== m && n.strength >= 0.5 && n.z > m.z + 0.5 && x >= Math.min(n.x0, n.x1) - 2 && x <= Math.max(n.x0, n.x1) + 2 && y >= Math.min(n.y0, n.y1) - 2 && y <= Math.max(n.y0, n.y1) + 2);
     for (const m of h.marks) {
       if (m.rot !== 0 || m.strength < 0.97) continue;
       const w = m.x1 - m.x0, hh = m.y1 - m.y0;
@@ -650,12 +658,12 @@ if (head('The three heights: one colour each (TOP cyan, MID cream, LOW orange)')
       for (const sx of [m.x0, m.x1]) {
         for (let k = 0; k < 9; k++) {
           const y = m.y0 + hh * (0.25 + (0.5 * k) / 8);
-          if (covered(hud, sx, y)) continue;
+          if (covered(hud, sx, y) || under(m, sx, y)) continue;
           const n = nearestRow(img, sx * img.dpr, y * img.dpr, 2, 1, 0);
           if (n.d <= 36) { votes[n.row]++; seen++; }
         }
       }
-      if (seen < 4) { stats.hidden++; continue; } // behind something nearer, or under the HUD
+      if (seen < 4) { stats.hidden++; continue; } // behind something nearer, or under the sight or the HUD
       stats.seen++;
       const top = votes.indexOf(Math.max(...votes));
       if (top === m.row) { stats.right++; stats.byRow[m.row]++; } else stats.wrong.push(`${stats.where}: ${ROW_NAME[m.row]} frame read as ${ROW_NAME[top]} at ${Math.round(m.x0)},${Math.round(m.y0)} size ${Math.round(w)}x${Math.round(hh)} z ${m.z} [${votes}]`);
