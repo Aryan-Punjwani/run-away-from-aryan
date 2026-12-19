@@ -317,7 +317,7 @@ head(`Aryan's best in a run: ${BEST_TEXT} in the HUD and on the banner, "YOU BEA
     const endAt = (score) => {
       fresh(77);
       w.score = score;
-      w.caught(0, w.obs[0] || { kind: 0 }); // (ends the run on the spot, so the score is exactly this)
+      w.caught(0, 0); // (ends the run on the spot, so the score is exactly this)
       let k = 0;
       while (g.state !== 'over' && k++ < 1500) j.tick(1 / 60);
       j.tick(1 / 60, 40);

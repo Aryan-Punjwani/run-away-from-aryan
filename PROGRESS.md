@@ -6,22 +6,30 @@
 
 ## Next up (read this first after a crash or a restart)
 
-**Update 3 is being shipped in two parts.** Phase 1 is on `main`. Phase 2 is NOT live and NOT pushed:
-it lives on the local branch `phase2` only.
+**Update 3 ships in two parts.**
 
+- **Phase 1 is LIVE** (2026-12-19, 09:59 Toronto): commit `ae8779a` on `main`, pushed, deployed, and checked on
+  the live site at phone size (`node tests/start.mjs <live url> shots/live-phase1`: 59/59).
+  Aryan's best 9,217 everywhere, "YOU BEAT ARYAN" only above 9,217, TAP TO START, a tap or a swipe starts.
+- **Phase 2 is NOT live and NOT pushed.** It lives on the local branch `phase2` only (Phase 1 is merged into it).
+  Height colours (item 2), challenge a friend (item 3), wall bump (item 3b), rewritten browser tests (item 4).
+
+Rules:
 - `main` = what is live. Only finished, fully tested work goes on `main`.
   `npm run deploy` pushes whatever is checked out to `main`, so run it only while on `main`.
-- Phase 2 (branch `phase2`) = height colours (item 2), challenge a friend (item 3), wall bump (item 3b),
-  the rewritten browser tests (item 4). State when it was parked on 2026-12-19:
-  - code for all three features written, type-checks;
-  - unit tests passed: `test:wall` 30/30, `test:challenge` 16/16, `test:colors` 11/11;
-  - browser suite rewritten (`SECTIONS="wall,heights" node tests/play.mjs` runs chosen parts): start and
-    wall-bump parts passed; heights had one open check (3 of 121 obstacle frames read as the wrong colour);
-  - not yet run: challenge part in the browser, webkit, sizes, perf, build;
-  - not yet updated there: `tests/webkit.mjs`, `tests/live-check.mjs`, README.
-- To finish Phase 2: `git switch phase2`, `git merge main` (Phase 1 is a subset of it: keep the `phase2` side
-  where they overlap), finish the tests, build, then merge into `main`, deploy once, live checks, self-review,
-  independent review. Never push `phase2` half-done.
+- Never push `phase2` half-done. Commit to it locally after every milestone (a crash must not lose work).
+
+Phase 2 checklist (tick as it goes):
+- [x] code for the three features written, type-checks
+- [x] Phase 1 merged in (the `phase2` side kept where the two overlapped)
+- [x] unit tests: `test:wall` 30/30, `test:challenge` 16/16, `test:colors` 11/11, `test:fair` (150 seeds, 10 flights)
+- [ ] browser suite, heights part: one open check (3 of 121 obstacle frames read as the wrong colour)
+- [ ] browser suite, challenge part
+- [ ] full `test:play` (phone with real touch + desktop), `test:start`, sizes, webkit, perf, build
+- [ ] screenshots of 3 runs looked at: height of the player and of every obstacle readable from a still
+- [ ] README, `tests/webkit.mjs`, `tests/live-check.mjs` updated for the new features
+- [ ] merge into `main`, deploy once, live checks with screenshots
+- [ ] self-review rounds, then the independent review
 
 ## Done
 
