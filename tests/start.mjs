@@ -8,7 +8,7 @@
 
 import fs from 'node:fs';
 import { chromium, devices } from 'playwright';
-import { fmt, rect, swipe, tapAt } from './lib.mjs';
+import { fmt, rect, settled, swipe, tapAt } from './lib.mjs';
 
 const url = (process.argv[2] || 'http://localhost:5173/').replace(/\/?$/, '/');
 const outDir = process.argv[3] || 'shots/start';
@@ -283,7 +283,7 @@ head('In a run: the buttons still take taps (pause, resume, play again)');
   });
   await P.waitForTimeout(700);
   const runs = await P.evaluate(() => window.__jf.game.runs);
-  const ab = await rect(P, '#btn-again');
+  const ab = await settled(P, '#btn-again'); // (the card slides in: tap the button where it comes to rest)
   await tapAt(phone.cdp, ab.cx, ab.cy);
   await P.waitForFunction(() => window.__jf.game.state === 'playing', null, { timeout: 1500 }).catch(() => undefined);
   const s3 = await P.evaluate(() => ({ state: window.__jf.game.state, runs: window.__jf.game.runs, lane: window.__jf.game.world.lane, row: window.__jf.game.world.row }));
