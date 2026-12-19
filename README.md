@@ -20,17 +20,28 @@ Made with AI by [@thearyanpunj](https://instagram.com/thearyanpunj). Follow for 
 | Mute | Speaker button | M |
 
 - The sky is a 3 x 3 grid: three lanes, three heights. Each swipe moves you one step.
-- The bracket ahead of you shows where you will pass the next obstacle. Cyan is clear, red means move.
+- **Each height has its own colour: TOP is cyan, MIDDLE is pale yellow, LOW is orange.** Every obstacle wears a
+  glowing frame in the colour of the height it blocks (two heights = two colours), three faint rails in the same
+  colours run ahead of you, the ring around your pilot and the TOP / MID / LOW indicator on the left show the
+  height you are on.
+- The bracket ahead of you shows where you will pass the next obstacle, in the colour of your height.
+  A red X on it means that spot is blocked: move.
 - **Clip an edge** and you stumble: Aryan closes in for a few seconds. Stumble again while he is close and he catches you.
+- **The buildings on both sides are walls.** Swipe left in the left lane (or right in the right lane) and you
+  bump the wall, which counts as a stumble. Up at the top and down at the bottom are harmless.
 - **Hit something head-on** and he catches you on the spot.
 - **Close calls** (dodging at the last moment) pay a bonus, and chaining them pays more.
 - ⚡ **Speed Boost** makes you invincible for a few seconds: smash through everything.
 - 🛡 **Shield** absorbs one hit.
 - Score = distance x multiplier + coins + close-call bonuses. The multiplier climbs the longer you survive.
 - **Daily Course** is the same sky for everyone, and changes at midnight Toronto time. **Endless** is a new sky every run.
-- Once Aryan has posted a real score, beat the "Aryan's best" banner in the sky to earn the trophy.
+- **Aryan's best is 9,217.** Fly past his banner in the sky with a higher score to earn the trophy.
+- **Challenge a friend:** after a run, CHALLENGE A FRIEND makes a link with your nickname, your score and the
+  course you flew. Your friend flies the exact same course, sees who won, and can send it back.
+  The whole challenge lives in the link: nothing is stored or sent anywhere.
 
-Scores and settings are saved on your device only. No accounts, no ads, no tracking, no analytics, nothing collected.
+Scores, settings and your optional nickname are saved on your device only. No accounts, no ads, no tracking,
+no analytics, nothing collected.
 
 ## Run it yourself
 
@@ -38,10 +49,16 @@ Scores and settings are saved on your device only. No accounts, no ads, no track
 npm install
 npm run dev        # play at http://localhost:5173
 npm run build      # type-check and build into dist/
-npm run test:fair  # generate hundreds of courses and prove each one is beatable
-npm run test:play  # play-test the game in a real browser (phone and desktop)
-npm run test:perf  # frame pacing and hitch check
+npm run test:fair       # generate hundreds of courses and prove each one is beatable
+npm run test:wall       # wall bumps and the stumble rules
+npm run test:challenge  # challenge links: round trip, edited links, nicknames
+npm run test:colors     # the three height colours stay apart, also for colour-blind players
+npm run test:start      # the start screen with real touch: a tap or a swipe starts the game
+npm run test:play       # play-test the whole game in a real browser (phone and desktop)
+npm run test:perf       # frame pacing and hitch check
 ```
+
+The browser tests need the game running (`npm run dev`, or `npm run preview` after a build).
 
 ## Publish an update
 
@@ -59,7 +76,16 @@ screen, in the HUD and on the banner you fly through, and "YOU BEAT ARYAN 🏆" 
 When you set a new record, put **your own real score** there and run `npm run deploy`. Never put a bot's or a test's
 score there.
 
-Speed, spacing and every other difficulty knob live in the same file.
+Speed, spacing and every other difficulty knob live in the same file, and so do the three height colours
+(`ROW_COLORS`).
+
+### Challenge links
+
+A challenge link is the game's address plus `?c=<code>`: a few bytes (course version, score, course seed,
+nickname, and a short checksum) in URL-safe text. The checksum only stops casual edits of the address; it is not
+security. An edited, cut or outdated link is ignored and the normal game opens. If you change anything that alters
+what a seed generates or how a run is scored, bump `COURSE_VERSION` in `src/config.ts`: links made for the old
+course are then ignored instead of comparing scores from two different courses.
 
 ## How it is built
 

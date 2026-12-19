@@ -23,9 +23,11 @@ Phase 2 checklist (tick as it goes):
 - [x] code for the three features written, type-checks
 - [x] Phase 1 merged in (the `phase2` side kept where the two overlapped)
 - [x] unit tests: `test:wall` 30/30, `test:challenge` 16/16, `test:colors` 11/11, `test:fair` (150 seeds, 10 flights)
-- [ ] browser suite, heights part: one open check (3 of 121 obstacle frames read as the wrong colour)
-- [ ] browser suite, challenge part
-- [ ] full `test:play` (phone with real touch + desktop), `test:start`, sizes, webkit, perf, build
+- [x] browser suite, heights part: the open check was a real flaw (far frames were painted over near ones);
+      frames are now drawn farthest first. 17/17
+- [x] browser suite, challenge part: 49/49
+- [x] full `test:play` on the production build (phone with real touch + desktop): 235/235 (10:28)
+- [ ] `test:start`, sizes, webkit, perf on the production build
 - [ ] screenshots of 3 runs looked at: height of the player and of every obstacle readable from a still
 - [ ] README, `tests/webkit.mjs`, `tests/live-check.mjs` updated for the new features
 - [ ] merge into `main`, deploy once, live checks with screenshots
