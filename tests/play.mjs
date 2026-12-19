@@ -586,6 +586,7 @@ head("Aryan's best: 9,217");
   const r = await P.evaluate(() => {
     const T = window.T, j = window.__jf, g = j.game, w = g.world;
     T.begin('endless', 2024);
+    T.ticks(2); // (the HUD is filled in by the first frame of the run)
     const best = w.aryanBest;
     const noGateAtStart = w.gateD < 0;
     const target0 = document.querySelector('#target').textContent;
