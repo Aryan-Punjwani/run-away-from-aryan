@@ -563,13 +563,13 @@ export class UI {
     badges.textContent = '';
     if (d.beatAryan) {
       const b = document.createElement('div');
-      b.className = 'badge beat';
+      b.className = 'badge b-beat';
       b.textContent = 'YOU BEAT ARYAN 🏆';
       badges.appendChild(b);
     }
     if (d.isBest) {
       const b = document.createElement('div');
-      b.className = 'badge best';
+      b.className = 'badge b-best';
       b.textContent = 'NEW BEST!';
       badges.appendChild(b);
     }

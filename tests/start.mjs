@@ -321,7 +321,9 @@ head(`Aryan's best in a run: ${BEST_TEXT} in the HUD and on the banner, "YOU BEA
       let k = 0;
       while (g.state !== 'over' && k++ < 1500) j.tick(1 / 60);
       j.tick(1 / 60, 40);
-      return { state: g.state, score: g.last ? g.last.score : -1, beat: g.last ? g.last.beatAryan : null, badges: [...document.querySelectorAll('#over-badges .badge')].map((b) => b.textContent.trim()) };
+      const all = [...document.querySelectorAll('#over-badges .badge')];
+      // (laid-out size: the pop-in animation does not change it)
+      return { state: g.state, score: g.last ? g.last.score : -1, beat: g.last ? g.last.beatAryan : null, badges: all.map((b) => b.textContent.trim()), boxes: all.map((b) => [b.textContent.trim(), b.offsetWidth, b.offsetHeight]) };
     };
     out.under = endAt(BEST - 1 + 0.9);
     out.equal = endAt(BEST + 0.9);
@@ -341,6 +343,9 @@ head(`Aryan's best in a run: ${BEST_TEXT} in the HUD and on the banner, "YOU BEA
     check(`game over at ${fmt(BEST - 1)}: no "YOU BEAT ARYAN"`, r.under.state === 'over' && r.under.score === BEST - 1 && r.under.beat === false && !r.under.badges.some((b) => /BEAT ARYAN/.test(b)), JSON.stringify(r.under));
     check(`game over at exactly ${BEST_TEXT}: no "YOU BEAT ARYAN"`, r.equal.state === 'over' && r.equal.score === BEST && r.equal.beat === false && !r.equal.badges.some((b) => /BEAT ARYAN/.test(b)), JSON.stringify(r.equal));
     check(`game over at ${fmt(BEST + 1)}: "YOU BEAT ARYAN 🏆"`, r.above.state === 'over' && r.above.score === BEST + 1 && r.above.beat === true && r.above.badges.includes('YOU BEAT ARYAN 🏆'), JSON.stringify(r.above));
+    const box = Object.fromEntries(r.above.boxes.map(([t, w, h]) => [t, { w, h }]));
+    const nb = box['NEW BEST!'], ba = box['YOU BEAT ARYAN 🏆'];
+    check('...and both badges on that card are small pills ("NEW BEST!" is not stretched across the card)', !!nb && !!ba && nb.w < ba.w && nb.h <= 46 && ba.h <= 46, JSON.stringify(r.above.boxes));
   }
   await P.waitForTimeout(1300);
   await P.evaluate(() => window.__jf.tick(1 / 60, 60));

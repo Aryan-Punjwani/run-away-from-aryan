@@ -334,8 +334,9 @@ html, body {
   padding: 6px 14px; border-radius: 14px; border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); color: var(--ink);
   font-size: 17px; letter-spacing: 0.04em; animation: badgeIn 0.5s cubic-bezier(0.2, 1.7, 0.4, 1) 0.35s both;
 }
-.badge.best { background: linear-gradient(180deg, #b6ffea, #3fe0b8); transform: rotate(-3deg); }
-.badge.beat { background: linear-gradient(180deg, #fff09a, var(--gold)); transform: rotate(2deg); }
+/* (their own names: plain "best" is the score box on the start screen, and its rules stretched this badge) */
+.badge.b-best { background: linear-gradient(180deg, #b6ffea, #3fe0b8); transform: rotate(-3deg); }
+.badge.b-beat { background: linear-gradient(180deg, #fff09a, var(--gold)); transform: rotate(2deg); }
 @keyframes badgeIn { from { opacity: 0; scale: 1.5; } to { opacity: 1; scale: 1; } }
 #over-score {
   font-size: clamp(54px, 18vw, 78px); line-height: 0.95; font-variant-numeric: tabular-nums; color: var(--gold);
