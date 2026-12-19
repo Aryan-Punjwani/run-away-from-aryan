@@ -27,11 +27,27 @@ Phase 2 checklist (tick as it goes):
       frames are now drawn farthest first. 17/17
 - [x] browser suite, challenge part: 49/49
 - [x] full `test:play` on the production build (phone with real touch + desktop): 235/235 (10:28)
-- [ ] `test:start`, sizes, webkit, perf on the production build
-- [ ] screenshots of 3 runs looked at: height of the player and of every obstacle readable from a still
-- [ ] README, `tests/webkit.mjs`, `tests/live-check.mjs` updated for the new features
-- [ ] merge into `main`, deploy once, live checks with screenshots
+- [x] Safari engine (`tests/webkit.mjs`, now with heights, wall bump and the challenge round trip): 39 checks
+- [x] layout at 375x667, 375x812, 390x844, 430x932 (`tests/sizes.mjs`): 488 checks. One real find: a very long
+      friend name pushed their score out of the HUD marker; the name is now cut short (…), never the score
+- [x] perf: the first-swipe check failed (worst frame 67 to 100 ms on a cold start; the live Phase 1 build: 50 ms).
+      Cause: the browser builds what it needs to paint the HUD the first time it appears. Fix: the HUD is
+      painted once, all but invisible, behind the start screen (`UI.prewarm`). Now 17 to 33 ms
+- [x] README, `tests/webkit.mjs`, `tests/live-check.mjs` updated for the new features
+- [ ] final run of everything on the final build (after the fixes above)
+- [ ] screenshots of 3 runs looked at: height of the pilot and of every obstacle readable from a still
+- [ ] merge into `main`, deploy once, live checks with screenshots (`tests/live-check.mjs <live url> shots/live-phase2`)
 - [ ] self-review rounds, then the independent review
+
+Decisions made along the way (say so in the final summary):
+- There is no service worker in this project (there never was), so there is no cache version to bump.
+  Pages serves `index.html` fresh and every build has new file names, so returning players get the new build.
+- Wall bump forgiveness: the second half of a quick double swipe (same direction, within 0.25 s of the first
+  move starting), a swipe replayed from the input buffer, and swipes during mercy frames or a boost do not
+  count as wall bumps. A deliberate swipe at the wall does.
+- "The wall" is the edge of the 3-lane corridor (where the rails run), not the face of a particular building.
+- A challenge run is recorded as an endless run. A tie is worded "A TIE WITH <name>!".
+- The shield (pick-up, bubble, banner) is violet now: cyan means "top height".
 
 ## Done
 

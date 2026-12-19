@@ -44,6 +44,20 @@ export async function swipe(cdp, dir, opts = {}) {
 }
 
 /** Where an element is on screen (CSS px). */
+/** The same, once the element has stopped moving (things pop in with a short animation): two equal frames in a row. */
+export const settled = (page, sel) => page.evaluate((s) => new Promise((done) => {
+  const read = () => { const b = document.querySelector(s).getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, cx: b.left + b.width / 2, cy: b.top + b.height / 2 }; };
+  let last = read(), same = 0;
+  const t0 = performance.now();
+  const f = () => {
+    const now = read();
+    same = Math.abs(now.x - last.x) + Math.abs(now.y - last.y) + Math.abs(now.w - last.w) < 0.05 ? same + 1 : 0;
+    last = now;
+    if (same >= 3 || performance.now() - t0 > 2500) done(now); else requestAnimationFrame(f);
+  };
+  requestAnimationFrame(f);
+}), sel);
+
 export const rect = (page, sel) => page.evaluate((s) => {
   const b = document.querySelector(s).getBoundingClientRect();
   return { x: b.left, y: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, cx: b.left + b.width / 2, cy: b.top + b.height / 2 };

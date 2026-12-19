@@ -10,7 +10,7 @@
 import fs from 'node:fs';
 import { chromium, devices } from 'playwright';
 import sharp from 'sharp';
-import { fmt, forge, rect, rot13, swipe, tapAt } from './lib.mjs';
+import { fmt, forge, rect, rot13, settled, swipe, tapAt } from './lib.mjs';
 
 const url = (process.argv[2] || 'http://localhost:5173/').replace(/\/?$/, '/');
 const outDir = process.argv[3] || 'shots/tests';
@@ -1653,7 +1653,10 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
   const x2 = await F.evaluate(() => {
     const T = window.T, j = window.__jf;
     j.manual(true); j.tick(1 / 60, 3);
-    const hud = { text: document.querySelector('#rival').textContent, kids: document.querySelector('#rival').children.length };
+    // the marker is two plain parts, the name and the score: nothing from the name may turn into an element
+    const rv = document.querySelector('#rival');
+    const parts = [...rv.children].map((e) => e.className).join(',');
+    const hud = { text: rv.textContent, kids: (parts === 'rv-name,rv-score' ? 0 : 99) + rv.querySelectorAll('.rv-name *, .rv-score *').length, name: rv.querySelector('.rv-name').textContent };
     T.crashNow();
     return { hud, over: { text: document.querySelector('#over-challenge').textContent, kids: document.querySelector('#over-challenge').children.length }, xss: window.__xss, imgs: document.querySelectorAll('#hud img[src="x"], #over img[src="x"], #menu img[src="x"]').length };
   });
@@ -1663,11 +1666,21 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
 
   // ---- ✕: play the normal game instead
   await load(F, link + '&debug');
-  const x = await rect(F, '#ch-close');
+  const x = await settled(F, '#ch-close'); // (the banner pops in: wait until it has landed)
   await tapAt(friend.cdp, x.cx, x.cy);
   await F.waitForTimeout(250);
   const dis = await F.evaluate(() => { const hid = (v) => document.querySelector(v).classList.contains('hidden'); return { state: window.__jf.game.state, banner: !hid('#challenge'), modes: !hid('#modes'), start: document.querySelector('#start-text').textContent, search: location.search, ch: window.__jf.game.challenge }; });
   check('the ✕ on the banner drops the challenge: normal start screen, clean address', dis.state === 'menu' && !dis.banner && dis.modes && dis.start === 'TAP TO START' && dis.search === '?debug' && dis.ch === null, JSON.stringify(dis));
+  // the ✕ is small: a thumb that lands just beside it (9 px outside, on any side that is still on the banner) still presses it
+  const near = [];
+  for (const [dx, dy] of [[-26, 0], [0, -26], [0, 26], [-20, -20], [-20, 20]]) {
+    await load(F, link + '&debug');
+    const b2 = await settled(F, '#ch-close');
+    await tapAt(friend.cdp, b2.cx + dx, b2.cy + dy);
+    await F.waitForTimeout(200);
+    near.push(await F.evaluate(() => `${window.__jf.game.state}${window.__jf.game.challenge ? '+challenge' : ''}`));
+  }
+  check('...and a near miss of the small ✕ still presses it (it does not start the challenge by accident)', near.every((v) => v === 'menu'), near.join(' '));
   fbtn = await rect(F, '#btn-start');
   await tapAt(friend.cdp, fbtn.cx, fbtn.cy);
   await F.waitForFunction(() => window.__jf.game.state === 'playing', null, { timeout: 2000 }).catch(() => {});

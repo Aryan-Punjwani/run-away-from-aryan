@@ -284,6 +284,8 @@ html, body {
   position: absolute; right: 7px; top: 50%; width: 34px; height: 34px; margin-top: -17px; padding: 0; border-radius: 50%; cursor: pointer;
   border: 2px solid var(--ink); background: rgba(255, 255, 255, 0.4); color: var(--ink); font-size: 14px; font-weight: 900; line-height: 1;
 }
+/* a thumb-sized target around the small ✕: a near miss must not start the challenge instead */
+#ch-close::after { content: ''; position: absolute; inset: -14px -10px -14px -12px; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 
 /* ------------------------------------------------------------ overlays */
