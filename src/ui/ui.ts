@@ -8,6 +8,13 @@ import { CAUGHT_STUMBLE, CAUGHT_WALL, World } from '../sim/world';
 
 export type Mode = 'daily' | 'endless';
 
+/**
+ * For this long after the nickname question or the link box opens, taps on it do nothing: the second tap of
+ * a double tap on the button that opened it lands on whatever is under the finger now (the dimmed background,
+ * or a button of the dialog such as DONE), and must not close what the first tap opened.
+ */
+const DIALOG_GUARD_MS = 500;
+
 export interface UICallbacks {
   start(): void;
   mode(m: Mode): void;
@@ -121,6 +128,9 @@ export class UI {
   private lastRival = -1;
   private coarse = false;
   private nickDone: ((name: string | null) => void) | null = null;
+  /** When the nickname question or the link box last opened. */
+  private dialogAt = -1e9;
+  private dialogTimer = 0;
   private lastVig = -1;
   private flashV = 0;
   private frame = 0;
@@ -684,17 +694,31 @@ export class UI {
       e.preventDefault();
       this.closeNick('');
     });
-    // a tap outside the card closes the question without making a link
+    // A tap outside the card closes the question without making a link (not in its first moments: see openDialog).
+    const settled = (): boolean => performance.now() - this.dialogAt > DIALOG_GUARD_MS;
     $('nick').addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) this.closeNick(null);
+      if (e.target === e.currentTarget && settled()) this.closeNick(null);
     });
     $('link').addEventListener('click', (e) => {
-      if (e.target === e.currentTarget) $('link').classList.add('hidden');
+      if (e.target === e.currentTarget && settled()) $('link').classList.add('hidden');
     });
     $('link-box').addEventListener('keydown', (e) => {
       if (e.key === 'Escape') $('link').classList.add('hidden');
     });
     refresh();
+  }
+
+  /** Show a dialog; for its first moments it takes no taps (DIALOG_GUARD_MS). */
+  private openDialog(el: HTMLElement): void {
+    if (!el.classList.contains('hidden')) return; // already open: nothing starts over
+    this.dialogAt = performance.now();
+    el.classList.add('opening');
+    el.classList.remove('hidden');
+    window.clearTimeout(this.dialogTimer);
+    this.dialogTimer = window.setTimeout(() => {
+      $('nick').classList.remove('opening');
+      $('link').classList.remove('opening');
+    }, DIALOG_GUARD_MS);
   }
 
   private closeNick(name: string | null): void {
@@ -714,7 +738,7 @@ export class UI {
     input.value = cleanName(current);
     input.dispatchEvent(new Event('input'));
     this.nickDone = done;
-    $('nick').classList.remove('hidden');
+    this.openDialog($('nick'));
     // no auto-focus on phones: the keyboard would cover half the card before it has been read
     if (!this.coarse) {
       try { input.focus({ preventScroll: true }); } catch { /* not focusable yet */ }
@@ -732,7 +756,7 @@ export class UI {
       e.preventDefault();
       onCopy();
     };
-    $('link').classList.remove('hidden');
+    this.openDialog($('link'));
     // as tall as the link needs (a long nickname makes a longer link)
     box.style.height = 'auto';
     box.style.height = `${box.scrollHeight + 6}px`;

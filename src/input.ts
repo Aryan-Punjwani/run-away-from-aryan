@@ -28,10 +28,13 @@ interface Track {
   control: Element | null; // the button / link it began on, or null on the game surface
   dead: boolean; // swallowed: ignore it until the finger lifts
   t0: number; // when it began (ms)
+  easy: boolean; // began where there is little room to swipe: a short drag counts (see alloc)
 }
 
 /** Finger travel below this is a clean tap: the browser's own click is trusted with it. */
 const TAP_SLOP = 8;
+/** The swipe distance for a touch that began where there is little room (px). */
+const EASY_SWIPE = 12;
 /** A press held longer than this is pressed here on release: browsers treat it as a long press and may send no click. */
 const LONG_PRESS_MS = 320;
 /** After a button was pressed here (or swiped across), the click the browser may still send for it is dropped for this long. */
@@ -44,7 +47,7 @@ export class Input {
   private pool: Track[] = [];
   threshold = 22;
   private mouseDown = false;
-  private mouse: Track = { id: -1, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0 };
+  private mouse: Track = { id: -1, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0, easy: false };
   private guardUntil = 0;
   private guardEl: Element | null = null;
   enabled = true;
@@ -111,8 +114,11 @@ export class Input {
   }
 
   private alloc(id: number, x: number, y: number, control: Element | null): Track {
-    const t = this.pool.pop() ?? { id: 0, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0 };
+    const t = this.pool.pop() ?? { id: 0, sx: 0, sy: 0, ax: 0, ay: 0, last: -1, moved: false, far: 0, control: null, dead: false, t0: 0, easy: false };
     t.id = id; t.sx = x; t.sy = y; t.ax = x; t.ay = y; t.last = -1; t.moved = false; t.far = 0; t.control = control; t.dead = false;
+    // The credit line sits on the bottom edge of the start screen, where a finger soon runs out of glass:
+    // a short drag that begins on it already counts as a swipe (a still tap on it remains a tap on the link).
+    t.easy = !!control && control.id === 'credit-menu';
     t.t0 = performance.now();
     return t;
   }
@@ -124,7 +130,7 @@ export class Input {
     if (far > t.far) t.far = far;
     const dx = x - t.ax, dy = y - t.ay;
     const adx = Math.abs(dx), ady = Math.abs(dy);
-    const th = this.threshold;
+    const th = t.easy ? Math.min(this.threshold, EASY_SWIPE) : this.threshold;
     if (adx < th && ady < th) {
       // Still inside the dead zone. After a swipe the anchor trails the finger along the direction
       // it just fired, so a reversal (or a turn) registers after one threshold, not two.

@@ -201,6 +201,22 @@ head('Starting the game: a tap on the button, or a swipe anywhere (real touch ev
   ok = await started(); q = await pilot();
   check('a quick short flick (38 px) starts it', ok && q.runs === runs + 1 && centred(q));
 
+  // The credit line sits on the bottom edge, where a finger soon runs out of glass: a short drag that
+  // begins on it counts as a swipe (shorter than a swipe has to be anywhere else).
+  const shortBad = [];
+  for (const [dx, dy] of [[0, 16], [0, -16], [16, 0], [-16, 0]]) {
+    runs = await menu();
+    const c = await rect(P, '#credit-menu');
+    await phone.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.cx, y: c.cy }] });
+    await phone.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.cx + dx / 2, y: c.cy + dy / 2 }] });
+    await phone.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: c.cx + dx, y: c.cy + dy }] });
+    await phone.cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    const s = await started();
+    q = await pilot();
+    if (!s || q.runs !== runs + 1 || !centred(q) || phone.ctx.pages().length !== 1) shortBad.push(`${dx},${dy}: started=${s} runs+${q.runs - runs} at ${q.lane},${q.row}, ${phone.ctx.pages().length} page(s)`);
+  }
+  check('a short drag (16 px, any direction) that begins on the credit line at the bottom starts it too, and opens no link', shortBad.length === 0, shortBad.join(' | '));
+
   // one long gesture: up (the run starts), then on to the left without lifting the finger
   runs = await menu();
   await phone.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 220, y: 520 }] });

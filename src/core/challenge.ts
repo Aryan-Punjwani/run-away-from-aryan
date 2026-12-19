@@ -234,6 +234,20 @@ export function challengeText(name: string, scoreText: string, link: string): st
 }
 
 /**
+ * The challenge in a code as it arrives in an address. Links travel inside messages, and a message
+ * does things to the end of a link: the full stop, comma, bracket or space that followed it comes
+ * along, or the app that turned it into a link left off a last "-" or "_". Both are forgiven here.
+ * Nothing else is: the checksum still decides, so a code somebody changed stays rejected.
+ */
+export function decodeArrived(raw: unknown): Challenge | null {
+  if (typeof raw !== 'string') return null;
+  const m = /^\s*([A-Za-z0-9_-]+)/.exec(raw);
+  if (!m) return null;
+  const code = m[1];
+  return decodeChallenge(code) ?? decodeChallenge(code + '-') ?? decodeChallenge(code + '_');
+}
+
+/**
  * The challenge in the page address, if there is a valid one. A broken, edited or outdated code is
  * dropped from the address quietly, and the normal game opens.
  */
@@ -245,7 +259,7 @@ export function challengeFromLocation(): Challenge | null {
     return null;
   }
   if (!params.has('c')) return null;
-  const c = decodeChallenge(params.get('c'));
+  const c = decodeArrived(params.get('c'));
   if (!c) clearChallengeFromLocation();
   return c;
 }

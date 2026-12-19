@@ -1389,6 +1389,25 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
     navigator.canShare = () => true;
     navigator.share = async (d) => { window.__shares.push({ ...d }); };
   });
+  // a double tap on the button: its second tap lands on the dimmed background, and must not close the question again
+  {
+    const cb = await rect(P, '#btn-challenge');
+    const res = [];
+    for (const gap of [60, 200, 350]) {
+      await tapAt(phone.cdp, cb.cx, cb.cy);
+      await P.waitForTimeout(gap);
+      await tapAt(phone.cdp, cb.cx, cb.cy);
+      await P.waitForTimeout(450);
+      res.push(await visible(P, '#nick'));
+      // ...a moment later a tap on the dimmed background does close it, and nothing was made
+      await P.waitForTimeout(400);
+      await tapAt(phone.cdp, 195, lay.H - 26);
+      await P.waitForTimeout(250);
+      res.push(!(await visible(P, '#nick')) && (await P.evaluate(() => window.__shares.length === 0 && window.__jf.game.state === 'over' && document.querySelector('#link').classList.contains('hidden'))));
+    }
+    check('a double tap on CHALLENGE A FRIEND leaves the nickname question open (taps 60, 200 and 350 ms apart)', res[0] && res[2] && res[4], res.join(' '));
+    check('...and a tap outside the card, a moment later, closes it without making a link', res[1] && res[3] && res[5], res.join(' '));
+  }
   await P.locator('#btn-challenge').tap();
   check('the first time, it asks for a nickname', await shown(P, '#nick'));
   const nk = await P.evaluate(() => {
@@ -1439,6 +1458,41 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
 
   // ---- no share sheet (Instagram / TikTok in-app browsers): copy + confirmation + a box to select from
   await P.evaluate(() => { navigator.share = undefined; navigator.canShare = undefined; });
+  {
+    // a double tap here must not flash the link box and take it away again
+    const cb = await rect(P, '#btn-challenge');
+    const res = [];
+    for (const gap of [60, 200, 350]) {
+      await tapAt(phone.cdp, cb.cx, cb.cy);
+      await P.waitForTimeout(gap);
+      await tapAt(phone.cdp, cb.cx, cb.cy);
+      await P.waitForTimeout(450);
+      res.push(await visible(P, '#link'));
+      await P.waitForTimeout(400);
+      await tapAt(phone.cdp, 195, lay.H - 26); // (out on the dimmed background: closes it)
+      await P.waitForTimeout(250);
+      res.push(!(await visible(P, '#link')));
+    }
+    check('a double tap on the button leaves the link box open; a later tap outside closes it', res.every(Boolean), res.join(' '));
+    // The box opens right where the finger is: on some screens its DONE button is under the second tap.
+    // Open it, tap DONE at once (ignored), then again after a moment (closes).
+    await tapAt(phone.cdp, cb.cx, cb.cy);
+    await shown(P, '#link');
+    const done = await rect(P, '#btn-link-close');
+    await P.waitForTimeout(700);
+    await tapAt(phone.cdp, done.cx, done.cy);
+    await P.waitForTimeout(250);
+    const closed0 = !(await visible(P, '#link'));
+    await tapAt(phone.cdp, cb.cx, cb.cy);
+    await P.waitForTimeout(140);
+    await tapAt(phone.cdp, done.cx, done.cy);
+    await P.waitForTimeout(200);
+    const kept = await visible(P, '#link');
+    await P.waitForTimeout(450);
+    await tapAt(phone.cdp, done.cx, done.cy);
+    await P.waitForTimeout(250);
+    check('...also when the second tap lands on its DONE button: ignored in the first moments, pressed after that', closed0 && kept && !(await visible(P, '#link')), `${closed0} ${kept}`);
+  }
   await P.evaluate(() => navigator.clipboard.writeText('something else'));
   await P.locator('#btn-challenge').tap();
   const fbShown = await shown(P, '#link');
@@ -1642,6 +1696,14 @@ if (head('Challenge a friend: the whole challenge lives in the link (no server, 
   // a link shared through an app that adds its own tracking parameters still works
   await load(F, `${link}&fbclid=IwAR0abc123&utm_source=ig&debug`);
   check('extra parameters added by apps (fbclid, utm_…) do not break a real link', (await q(F, '#ch-line')) === `Sam 🚀 challenged you: beat ${A}`);
+  // ...and neither does the full stop, bracket or space of the sentence the link was pasted into
+  const tails = [];
+  for (const tail of ['.', ')', '%20', ',', '!']) {
+    await load(F, `${link}${tail}&debug`);
+    const v = await F.evaluate(() => ({ line: document.querySelector('#challenge').classList.contains('hidden') ? '(no banner)' : document.querySelector('#ch-line').textContent.replace(/\s+/g, ' ').trim(), seed: window.__jf.game.challenge ? window.__jf.game.challenge.seed : -1 }));
+    if (v.line !== `Sam 🚀 challenged you: beat ${A}` || v.seed !== SEED) tails.push(`"${tail}": ${v.line}`);
+  }
+  check('a link pasted with a full stop, bracket, comma or space after it still opens the challenge', tails.length === 0, tails.join(' | '));
 
   // ---- names are text, never markup
   const evil = forge({ name: '<img src=x onerror="window.__xss=1">', score: 777, seed: SEED });

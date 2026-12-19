@@ -6,6 +6,29 @@
 
 ## Next up (read this first after a crash or a restart)
 
+**STOPPED HERE (2026-12-19, about 13:05 Toronto): usage limit reached mid-fix. Nothing half-done was pushed.**
+The live site is still build `d054461` (Phase 2, fully tested). `main` = `origin/main` = `d054461`.
+Everything below is on the local branch `phase2` only, as a work-in-progress commit.
+
+Independent review round 1 is done (report: `shots/review-round1/REPORT.md`). Three failures:
+- F1 "NEW BEST!" badge stretched next to "YOU BEAT ARYAN 🏆": fixed in `722f974`, checked, NOT deployed.
+- F2 a double tap on CHALLENGE A FRIEND / SEND IT BACK opened the dialog and closed it again: fix written
+  (`UI.openDialog`, a just-opened dialog takes no taps for `DIALOG_GUARD_MS`), NOT finished:
+  raise `DIALOG_GUARD_MS` in `src/ui/ui.ts` from 500 to 700 (a slow double tap got through at 500), and in
+  `tests/play.mjs` make the "second tap lands on DONE" check wait for the box to be shown before the second tap.
+- F3 a short drag from the credit line at the bottom did not start the game on a 430 px wide phone: fixed
+  (`EASY_SWIPE` in `src/input.ts`), `tests/start.mjs` 61/61 with the new check.
+- Also done: a link pasted with a full stop, bracket or space after it (or missing its last "-" / "_")
+  still opens the challenge (`decodeArrived`), `npm run test:challenge` 20/20.
+
+Still to do, in order: finish F2 as above, `npm run build`, run the whole chain on that build (unit tests,
+`test:fair`, `tests/play.mjs`, `tests/start.mjs`, `tests/sizes.mjs` at the 4 sizes, `tests/webkit.mjs`,
+`tests/perf.mjs`), then `git switch main`, `git merge --ff-only phase2`, `npm run deploy`, live checks
+(`tests/live-check.mjs` and `tests/start.mjs` against the live address), review round 2, final summary.
+Not fixed, to tell Aryan: challenge runs count toward YOUR BEST; HOME after a challenge returns to the
+challenge screen (the ✕ leaves it); billboard posts have no height frame; the moment of beating Aryan can be
+cluttered when a billboard sits right behind the gate.
+
 **Update 3 ships in two parts.**
 
 - **Phase 1 is LIVE** (2026-12-19, 09:59 Toronto): commit `ae8779a` on `main`, pushed, deployed, and checked on

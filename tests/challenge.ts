@@ -5,7 +5,7 @@
 
 import { COURSE_VERSION } from '../src/config';
 import {
-  DEFAULT_NAME, NAME_MAX, challengeLink, challengeText, cleanName, decodeChallenge, displayName, encodeChallenge, isRude,
+  DEFAULT_NAME, NAME_MAX, challengeLink, challengeText, cleanName, decodeArrived, decodeChallenge, displayName, encodeChallenge, isRude,
 } from '../src/core/challenge';
 import { Course } from '../src/sim/generator';
 
@@ -73,6 +73,45 @@ console.log('\nLink code');
   const old = encodeChallenge({ name: 'Sam', score: 3204, seed: 7 }, COURSE_VERSION + 1);
   const older = encodeChallenge({ name: 'Sam', score: 3204, seed: 7 }, COURSE_VERSION - 1);
   check('a link made for a different course version is ignored (its checksum is fine, the course is not the same)', decodeChallenge(old) === null && decodeChallenge(older) === null && decodeChallenge(encodeChallenge({ name: 'Sam', score: 3204, seed: 7 })) !== null);
+
+  // ---- what a message does to the end of a link is forgiven; a changed code is not
+  {
+    const same = (c: ReturnType<typeof decodeArrived>, name: string, score: number, seed: number): boolean => !!c && c.name === name && c.score === score && c.seed === seed;
+    const code = encodeChallenge({ name: 'Sam', score: 3204, seed: 7 });
+    const tails = ['.', ',', ' ', ')', '!', '?', ';', ':', '"', "'", ']', '>', '. ', '.)', ' lol', '\n', '\u00a0', '…'];
+    const bad = tails.filter((t) => !same(decodeArrived(code + t), 'Sam', 3204, 7));
+    check('punctuation or a space after the link (a full stop, a bracket, more words) does not lose the challenge', bad.length === 0 && same(decodeArrived('  ' + code), 'Sam', 3204, 7) && same(decodeArrived(code), 'Sam', 3204, 7), bad.map((t) => JSON.stringify(t)).join(' '));
+    // codes that end in "-" or "_": some apps leave that last character out of the link
+    let dash = 0, under = 0, lost = 0;
+    for (let seed = 1; seed < 60000 && (dash < 40 || under < 40); seed++) {
+      const c = encodeChallenge({ name: 'Bo', score: 100 + seed, seed });
+      const last = c[c.length - 1];
+      if (last !== '-' && last !== '_') continue;
+      if (last === '-') dash++; else under++;
+      if (!same(decodeArrived(c.slice(0, -1)), 'Bo', 100 + seed, seed) || !same(decodeArrived(c.slice(0, -1) + '.'), 'Bo', 100 + seed, seed)) lost++;
+    }
+    check('a link that lost its last "-" or "_" on the way still opens the same challenge', dash >= 40 && under >= 40 && lost === 0, `${dash} ending in "-", ${under} ending in "_", ${lost} lost`);
+    // ...and that forgiveness opens no door: edits are still rejected, also with a tail behind them
+    let through = 0, tried = 0;
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+    for (let seed = 1; seed <= 60; seed++) {
+      const c = encodeChallenge({ name: 'Zed', score: 5000 + seed * 37, seed: seed * 7919 });
+      for (let i = 0; i < c.length; i++) {
+        for (const ch of [alphabet[(alphabet.indexOf(c[i]) + 1) % 64], alphabet[(alphabet.indexOf(c[i]) + 17) % 64]]) {
+          const edited = c.slice(0, i) + ch + c.slice(i + 1);
+          tried += 2;
+          if (decodeArrived(edited)) through++;
+          if (decodeArrived(edited + '.')) through++;
+        }
+        tried += 2;
+        if (decodeArrived(c.slice(0, i) + c.slice(i + 1))) through++; // one character removed from the middle
+        const lastOnly = i === c.length - 2 && /[-_]$/.test(c); // (only its last "-" or "_" gone: the forgiven case)
+        if (i < c.length - 1 && !lastOnly && decodeArrived(c.slice(0, i + 1))) through++; // cut short
+      }
+    }
+    check('an edited or cut code is still rejected (the forgiveness is only for the very end)', through <= tried / 100000, `${tried} edits tried, ${through} got through`);
+    check('junk stays junk', [null, undefined, 42, {}, '', ' ', '.', '...', '<b>', '%%%'].every((j) => decodeArrived(j as unknown) === null));
+  }
 
   const link = challengeLink('https://example.test/game/', { name: 'Sam', score: 3204, seed: 7 });
   check('link = the game address + ?c=<code>', /^https:\/\/example\.test\/game\/\?c=[A-Za-z0-9_-]+$/.test(link), link);

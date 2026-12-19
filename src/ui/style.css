@@ -288,6 +288,9 @@ html, body {
 #ch-close::after { content: ''; position: absolute; inset: -14px -10px -14px -12px; }
 @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 
+/* a dialog that has just opened: its card takes no taps yet (the second tap of a double tap would press it) */
+.overlay.opening > * { pointer-events: none; }
+
 /* ------------------------------------------------------------ overlays */
 .overlay {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: auto;
