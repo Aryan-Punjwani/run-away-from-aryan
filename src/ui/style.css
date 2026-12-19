@@ -80,6 +80,10 @@ html, body {
 
 /* ------------------------------------------------------------ HUD */
 #hud { position: absolute; inset: 0; }
+/* painted once, all but invisible, while the start screen is up (UI.prewarm): nothing in it can be touched */
+#hud.prewarm { display: block !important; opacity: 0.01; }
+#hud.prewarm .hidden { display: revert !important; }
+#hud.prewarm, #hud.prewarm * { pointer-events: none !important; }
 #btn-pause { top: calc(10px + var(--sat)); left: calc(10px + var(--sal)); }
 
 #hud-center {

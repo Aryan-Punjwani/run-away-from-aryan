@@ -148,6 +148,8 @@ export class Game {
     this.audio.build();
     this.audio.prerender();
     this.goMenu();
+    // ...and for the HUD: paint it once now, so its first appearance costs the first run nothing
+    this.ui.prewarm();
     this.checkRotate();
 
     installDebug(this);

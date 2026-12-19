@@ -250,7 +250,28 @@ export class UI {
   }
 
   // ---------------------------------------------------------------- HUD
+  /**
+   * Paint the HUD once, all but invisible, while the start screen is up. The browser builds what it needs
+   * to draw it (rounded boxes, glows, gradients) the first time they appear; done here, that work is over
+   * before the first run starts instead of costing its first frames.
+   */
+  prewarm(): void {
+    const hud = this.hud;
+    if (!hud.classList.contains('hidden') || hud.classList.contains('prewarm')) return;
+    hud.classList.add('prewarm');
+    for (const e of this.altEls) e.classList.add('on');
+    window.setTimeout(() => {
+      if (!hud.classList.contains('prewarm')) return; // a run has started in the meantime (see showHud)
+      hud.classList.remove('prewarm');
+      for (const e of this.altEls) e.classList.remove('on');
+    }, 260);
+  }
+
   showHud(showHint: boolean): void {
+    if (this.hud.classList.contains('prewarm')) {
+      this.hud.classList.remove('prewarm');
+      for (const e of this.altEls) e.classList.remove('on');
+    }
     this.menu.classList.add('hidden');
     this.over.classList.add('hidden');
     this.pauseEl.classList.add('hidden');
