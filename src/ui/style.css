@@ -110,10 +110,14 @@ html, body {
 #target.done { color: var(--gold); }
 /* the friend's score you are chasing in a challenge run */
 #rival {
+  display: flex; align-items: baseline;
   flex: 0 1 auto; min-width: 0; max-width: 54vw; padding: 2px 9px; border-radius: 10px; font-size: 12px; letter-spacing: 0.03em; line-height: 1.25;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums;
   background: rgba(27, 21, 48, 0.85); border: 2px solid var(--pink); color: #fff;
 }
+/* a long name is cut short (…); the score to beat always stays readable */
+#rival .rv-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+#rival .rv-score { flex: none; white-space: pre; }
 #rival.done { border-color: var(--gold); color: var(--gold); }
 
 /* altimeter: which of the three heights you are on. Left edge, clear of the pause button. */

@@ -140,7 +140,10 @@ if (ready) {
     }
     const bg = (h.bg.match(/\d+/g) || []).slice(0, 3).map(Number);
     check(h.row === row && h.lit === `alt-${row}` && bg.length === 3 && dist(bg, ROW[row]) < 12, `${ROW_NAME[row]}: the altimeter lights ${ROW_NAME[row]} in its colour (${h.lit} ${h.bg})`);
-    check(h.ring.visible && h.ring.color === h.want && h.sight === h.want && votes[row] >= 10 && votes[row] >= 0.85 * (votes[0] + votes[1] + votes[2]), `${ROW_NAME[row]}: the ring around the pilot and the sight are ${h.want} (ring pixels L/M/T ${votes})`);
+    // (the ring's colour is a number and it eases from one colour to the next: compare as colours, with a little slack)
+    const rgbOf = (c) => { const v = typeof c === 'number' ? c : parseInt(String(c).replace('#', ''), 16); return [(v >> 16) & 255, (v >> 8) & 255, v & 255]; };
+    const ringOff = dist(rgbOf(h.ring.color), ROW[row]), sightOff = dist(rgbOf(h.sight), ROW[row]);
+    check(h.ring.visible && ringOff < 8 && sightOff < 8 && votes[row] >= 10 && votes[row] >= 0.85 * (votes[0] + votes[1] + votes[2]), `${ROW_NAME[row]}: the ring around the pilot and the sight are ${h.want} (ring pixels L/M/T ${votes}; ring ${JSON.stringify(h.ring.color)}, sight ${h.sight})`);
   }
 
   // ---- the wall: a swipe past the side of the grid is a stumble; up at the top is harmless

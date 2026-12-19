@@ -27,30 +27,96 @@ for (const [w, h] of sizes) {
   /**
    * `inside`: selectors that must be fully on screen. `apart`: pairs that must not overlap.
    * `whole`: selectors whose text must not be cut off or spill out of their box.
+   * `within`: [child, parent] pairs: the child must lie completely inside the parent's box.
+   *
+   * "Overlap" is measured on what is painted (every piece of text, every box with a background or a border,
+   * every picture and button inside the element), not on the element's own box: a wide, mostly empty
+   * container may reach under a corner button without anything on screen touching it. Where two painted
+   * boxes do cross, the pixels decide (see paintsOver): a line of text has empty room above and below its
+   * letters, and slanted text has empty corners.
    */
-  const fit = async (screen, { inside = [], apart = [], whole = [] }) => {
-    const bad = await page.evaluate(({ inside, apart, whole }) => {
+  const fit = async (screen, { inside = [], apart = [], whole = [], within = [] }) => {
+    const bad = await page.evaluate(({ inside, apart, whole, within }) => {
       const out = [];
       const box = (q) => { const e = document.querySelector(q); if (!e || !e.getClientRects().length) return null; const b = e.getBoundingClientRect(); return { x: b.left, y: b.top, r: b.right, b: b.bottom }; };
+      const ink = (q) => {
+        const root = document.querySelector(q);
+        if (!root || !root.getClientRects().length) return null;
+        const rects = [];
+        const add = (r) => { if (r.width > 0.5 && r.height > 0.5) rects.push({ x: r.left, y: r.top, r: r.right, b: r.bottom }); };
+        const walk = (e) => {
+          const cs = getComputedStyle(e);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity === 0) return;
+          const bg = cs.backgroundColor;
+          const filled = (bg && bg !== 'transparent' && !/,\s*0\)$/.test(bg)) || cs.backgroundImage !== 'none';
+          const edged = cs.borderTopStyle !== 'none' && parseFloat(cs.borderTopWidth) > 0;
+          if (filled || edged || /^(IMG|CANVAS|SVG|INPUT|TEXTAREA|BUTTON)$/i.test(e.tagName)) add(e.getBoundingClientRect());
+          for (const n of e.childNodes) {
+            if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const r of rg.getClientRects()) add(r); }
+            else if (n.nodeType === 1) walk(n);
+          }
+        };
+        walk(root);
+        return rects;
+      };
       for (const q of inside) {
         const b = box(q);
         if (!b) { out.push(`${q} is not showing`); continue; }
         if (b.x < -0.5 || b.y < -0.5 || b.r > innerWidth + 0.5 || b.b > innerHeight + 0.5) out.push(`${q} is off screen (${Math.round(b.x)},${Math.round(b.y)} to ${Math.round(b.r)},${Math.round(b.b)})`);
       }
       for (const [p, q] of apart) {
-        const a = box(p), b = box(q);
-        if (!a || !b) continue;
-        if (!(a.r <= b.x + 0.5 || b.r <= a.x + 0.5 || a.b <= b.y + 0.5 || b.b <= a.y + 0.5)) out.push(`${p} overlaps ${q}`);
+        const A = ink(p), B = ink(q);
+        if (!A || !B) continue;
+        let hit = null;
+        for (const a of A) for (const b of B) if (!hit && !(a.r <= b.x + 0.5 || b.r <= a.x + 0.5 || a.b <= b.y + 0.5 || b.b <= a.y + 0.5)) hit = [a, b];
+        if (hit) out.push({ p, q, area: { x: Math.max(hit[0].x, hit[1].x), y: Math.max(hit[0].y, hit[1].y), r: Math.min(hit[0].r, hit[1].r), b: Math.min(hit[0].b, hit[1].b) }, boxes: hit.map((v) => `${Math.round(v.x)},${Math.round(v.y)}..${Math.round(v.r)},${Math.round(v.b)}`).join(' and ') });
       }
       for (const q of whole) {
         const e = document.querySelector(q);
         if (!e || !e.getClientRects().length) { out.push(`${q} is not showing`); continue; }
         if (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1) out.push(`${q} is cut off (${e.scrollWidth}x${e.scrollHeight} in ${e.clientWidth}x${e.clientHeight})`);
       }
+      for (const [c, p] of within) {
+        const a = box(c), b = box(p);
+        if (!a || !b) { out.push(`${!a ? c : p} is not showing`); continue; }
+        if (a.x < b.x - 0.5 || a.y < b.y - 0.5 || a.r > b.r + 0.5 || a.b > b.b + 0.5) out.push(`${c} is not completely inside ${p} (${Math.round(a.x)}..${Math.round(a.r)} in ${Math.round(b.x)}..${Math.round(b.r)})`);
+      }
       return out;
-    }, { inside, apart, whole });
-    checks += inside.length + apart.length + whole.length;
-    for (const b of bad) problems.push(`${w}x${h} ${screen}: ${b}`);
+    }, { inside, apart, whole, within });
+    checks += inside.length + apart.length + whole.length + within.length;
+    for (const b of bad) {
+      if (typeof b === 'string') { problems.push(`${w}x${h} ${screen}: ${b}`); continue; }
+      const px = await paintsOver(b.p, b.q, b.area);
+      if (px > 6) problems.push(`${w}x${h} ${screen}: ${b.p} overlaps ${b.q} (${px} pixels painted by both; boxes ${b.boxes})`);
+    }
+  };
+  /**
+   * How many pixels do both elements paint, in the area where their boxes cross? Three pictures of that
+   * area: without the first, without the second, without both. What an element adds over the bare
+   * background is its paint; a pixel in both sets is a real overlap. (Soft shadows are too faint to count.)
+   */
+  const paintsOver = async (p, q, area) => {
+    await page.evaluate(() => {
+      if (document.getElementById('test-freeze')) return;
+      const st = document.createElement('style');
+      st.id = 'test-freeze';
+      st.textContent = '*, *::before, *::after { animation-play-state: paused !important; transition: none !important; }';
+      document.head.appendChild(st);
+      if (window.__jf) window.__jf.manual(true); // the 3D scene holds still too
+    });
+    const x = Math.max(0, Math.floor(area.x) - 1), y = Math.max(0, Math.floor(area.y) - 1);
+    const clip = { x, y, width: Math.max(2, Math.min(w, Math.ceil(area.r) + 1) - x), height: Math.max(2, Math.min(h, Math.ceil(area.b) + 1) - y) };
+    const show = (sel, on) => page.evaluate(([sel, on]) => { document.querySelector(sel).style.visibility = on ? '' : 'hidden'; }, [sel, on]);
+    const raw = async () => (await sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer());
+    await show(p, false); const noP = await raw();
+    await show(q, false); const none = await raw();
+    await show(p, true); const noQ = await raw();
+    await show(q, true);
+    await page.evaluate(() => document.getElementById('test-freeze').remove());
+    const far = (a, b, i) => Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 90;
+    let both = 0;
+    for (let i = 0; i + 2 < none.length; i += 3) if (far(noQ, none, i) && far(noP, none, i)) both++; // p's paint and q's paint
+    return both;
   };
   const load = async (addr) => {
     await page.goto(addr, { waitUntil: 'load' });
@@ -126,7 +192,7 @@ for (const [w, h] of sizes) {
   // 9 the challenge run: two chips in the HUD
   await page.evaluate(() => { const j = window.__jf; j.manual(true); j.game.startRun(); j.tick(1 / 60, 80); });
   await page.waitForTimeout(300);
-  await fit('challenge run', { inside: ['#score', '#hud-row', '#rival', '#target', '#alt', '#meter', '#btn-pause'], apart: [['#rival', '#target'], ['#rival', '#meter'], ['#target', '#meter'], ['#rival', '#btn-pause'], ['#target', '#btn-pause'], ['#alt', '#hud-center'], ['#hud-row', '#rival'], ['#hud-row', '#target']] });
+  await fit('challenge run', { inside: ['#score', '#hud-row', '#rival', '#target', '#alt', '#meter', '#btn-pause'], within: [['#rival .rv-score', '#rival'], ['#rival .rv-name', '#rival']], whole: ['#rival .rv-score'], apart: [['#rival', '#target'], ['#rival', '#meter'], ['#target', '#meter'], ['#rival', '#btn-pause'], ['#target', '#btn-pause'], ['#alt', '#hud-center'], ['#hud-row', '#rival'], ['#hud-row', '#target']] });
   await snap('challenge run');
 
   // 10 the result

@@ -115,6 +115,8 @@ export class UI {
   private lastAlt = -1;
   private altEls = [$('alt-0'), $('alt-1'), $('alt-2')];
   private rivalEl = $('rival');
+  private rivalNameEl = document.createElement('span');
+  private rivalScoreEl = document.createElement('span');
   private rival: Rival | null = null;
   private lastRival = -1;
   private coarse = false;
@@ -167,6 +169,10 @@ export class UI {
     on('btn-share', () => cb.share());
     on('btn-share-close', () => $('share').classList.add('hidden'));
     on('btn-challenge', () => cb.challenge());
+    // the friend's marker in the HUD: the name gives way (…) when space is short, the score never does
+    this.rivalNameEl.className = 'rv-name';
+    this.rivalScoreEl.className = 'rv-score';
+    this.rivalEl.append(this.rivalNameEl, this.rivalScoreEl);
     on('ch-close', () => cb.dismissChallenge());
     on('btn-link-close', () => $('link').classList.add('hidden'));
     this.wireNick();
@@ -361,7 +367,8 @@ export class UI {
       const ahead = sc > this.rival.score ? 1 : 0;
       if (ahead !== this.lastRival) {
         this.lastRival = ahead;
-        this.rivalEl.textContent = `${ahead ? '✓ ' : ''}${this.rival.name}: ${fmt(this.rival.score)}`;
+        this.rivalNameEl.textContent = `${ahead ? '✓ ' : ''}${this.rival.name}`;
+        this.rivalScoreEl.textContent = `: ${fmt(this.rival.score)}`;
         this.rivalEl.classList.toggle('done', !!ahead);
       }
     }
