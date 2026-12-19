@@ -46,8 +46,12 @@ Phase 2 checklist (tick as it goes):
       obvious (altimeter + ring); obstacles wear their height's colour, two-height ones show both.
       Honest note: an obstacle more than about 1.5 s away is still small on a phone
 - [x] merged into `main` and deployed (11:55)
-- [ ] live checks with screenshots (`tests/live-check.mjs <live url> shots/live-phase2`, `tests/start.mjs <live url>`)
-- [ ] self-review rounds, then the independent review
+- [x] live checks with screenshots, on the live site at 390x844 (11:56 to 11:58): `tests/live-check.mjs` every
+      step right (screenshots in `shots/live-phase2/`, notes in `shots/live-phase2/notes.txt`),
+      `tests/start.mjs` 59/59 (`shots/live-phase2-start/`). Self-review round 1 of those screenshots: nothing to fix
+- [ ] full `tests/play.mjs` against the live site (after the review, so the two do not slow each other down)
+- [ ] independent review, round 1: started 12:02 (a fresh reviewer with only the list and the live address;
+      it writes to `shots/review-round1/`, report in `shots/review-round1/REPORT.md`)
 
 Decisions made along the way (say so in the final summary):
 - There is no service worker in this project (there never was), so there is no cache version to bump.
