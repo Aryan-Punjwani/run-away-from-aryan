@@ -11,13 +11,16 @@
 - **Phase 1 is LIVE** (2026-12-19, 09:59 Toronto): commit `ae8779a` on `main`, pushed, deployed, and checked on
   the live site at phone size (`node tests/start.mjs <live url> shots/live-phase1`: 59/59).
   Aryan's best 9,217 everywhere, "YOU BEAT ARYAN" only above 9,217, TAP TO START, a tap or a swipe starts.
-- **Phase 2 is NOT live and NOT pushed.** It lives on the local branch `phase2` only (Phase 1 is merged into it).
+- **Phase 2 is LIVE** (2026-12-19, 11:55 Toronto): commit `d054461` on `main`, pushed, Pages workflow green,
+  the live page reports build `d054461`.
   Height colours (item 2), challenge a friend (item 3), wall bump (item 3b), rewritten browser tests (item 4).
+  Still to do after the deploy: live checks with screenshots, self-review, independent review (see the list below).
+  Fixes from the reviews are made on the local branch `phase2`, tested, then fast-forwarded into `main` and deployed.
 
 Rules:
 - `main` = what is live. Only finished, fully tested work goes on `main`.
   `npm run deploy` pushes whatever is checked out to `main`, so run it only while on `main`.
-- Never push `phase2` half-done. Commit to it locally after every milestone (a crash must not lose work).
+- Never push half-done work. Commit locally after every milestone (a crash must not lose work).
 
 Phase 2 checklist (tick as it goes):
 - [x] code for the three features written, type-checks
@@ -42,7 +45,8 @@ Phase 2 checklist (tick as it goes):
 - [x] screenshots of 3 runs looked at (`shots/livecheck-local/06-heights-*.png`): the pilot's height is
       obvious (altimeter + ring); obstacles wear their height's colour, two-height ones show both.
       Honest note: an obstacle more than about 1.5 s away is still small on a phone
-- [ ] merge into `main`, deploy once, live checks with screenshots (`tests/live-check.mjs <live url> shots/live-phase2`)
+- [x] merged into `main` and deployed (11:55)
+- [ ] live checks with screenshots (`tests/live-check.mjs <live url> shots/live-phase2`, `tests/start.mjs <live url>`)
 - [ ] self-review rounds, then the independent review
 
 Decisions made along the way (say so in the final summary):
